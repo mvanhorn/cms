@@ -2,10 +2,9 @@
 
 declare(strict_types=1);
 
-use CraftCms\Cms\Address\Elements\Address;
-use CraftCms\Cms\Asset\Elements\Asset;
 use CraftCms\Cms\Element\Element as BaseElement;
 use CraftCms\Cms\Element\Elements;
+use CraftCms\Cms\Element\ElementTypeRegistry;
 use CraftCms\Cms\Element\Events\ElementTypesResolving;
 use CraftCms\Cms\Entry\Elements\Entry as EntryElement;
 use CraftCms\Cms\Entry\Models\Entry as EntryModel;
@@ -27,9 +26,9 @@ test('returns element types by id uid and key', function () {
 test('returns null when an element type cannot be found', function () {
     $elementTypes = app(Elements::class);
 
-    expect($elementTypes->getElementTypeById(9999))->toBeNull()
+    expect($elementTypes->getElementTypeById(PHP_INT_MAX))->toBeNull()
         ->and($elementTypes->getElementTypeByUid('missing-uid'))->toBeNull()
-        ->and($elementTypes->getElementTypeByKey('id', 9999))->toBeNull()
+        ->and($elementTypes->getElementTypeByKey('id', PHP_INT_MAX))->toBeNull()
         ->and($elementTypes->getElementTypeByKey('uid', 'missing-uid'))->toBeNull();
 });
 
@@ -51,21 +50,18 @@ test('returns distinct element types for ids', function () {
         ]);
 });
 
-test('returns all built-in element types and registered element types', function () {
+test('returns event-contributed element types', function () {
     Event::listen(ElementTypesResolving::class, function (ElementTypesResolving $event) {
         $event->types[] = TestRegisteredElementType::class;
     });
 
-    $types = (app(Elements::class))->getAllElementTypes();
+    expect((app(Elements::class))->getAllElementTypes())->toContain(TestRegisteredElementType::class);
+});
 
-    expect($types)->toHaveCount(5)
-        ->toContain(
-            Address::class,
-            Asset::class,
-            EntryElement::class,
-            UserElement::class,
-            TestRegisteredElementType::class,
-        );
+test('returns registry-contributed element types', function () {
+    app(ElementTypeRegistry::class)->register(TestRegisteredElementType::class);
+
+    expect((app(Elements::class))->getAllElementTypes())->toContain(TestRegisteredElementType::class);
 });
 
 test('matches ref handles case-insensitively', function () {

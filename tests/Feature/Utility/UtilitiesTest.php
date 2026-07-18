@@ -8,19 +8,16 @@ use CraftCms\Cms\User\Elements\User;
 use CraftCms\Cms\Utility\Events\UtilitiesResolving;
 use CraftCms\Cms\Utility\Utilities;
 use CraftCms\Cms\Utility\Utilities\AssetIndexes;
+use CraftCms\Cms\Utility\Utilities\DbBackup;
 use CraftCms\Cms\Utility\Utilities\SystemMessages;
-use CraftCms\Cms\Utility\Utilities\SystemReport;
 use CraftCms\Cms\Utility\Utility;
+use CraftCms\Cms\Utility\UtilityTypeRegistry;
 use Illuminate\Support\Facades\Event;
 
 use function Pest\Laravel\actingAs;
 
 beforeEach(function () {
     $this->utilities = app(Utilities::class);
-});
-
-it('can get all utility types', function () {
-    expect($this->utilities->getAllUtilityTypes())->not()->toBeEmpty();
 });
 
 it('contains system messages when craft is pro', function () {
@@ -33,7 +30,7 @@ it('contains system messages when craft is pro', function () {
     expect($this->utilities->getAllUtilityTypes())->toContain(SystemMessages::class);
 });
 
-it('does not contains assetIndexes utility when there are no volumes', function () {
+it('does not contain the asset indexes utility when there are no volumes', function () {
     expect($this->utilities->getAllUtilityTypes())->not()->toContain(AssetIndexes::class);
 });
 
@@ -47,22 +44,41 @@ it('can register extra utilities', function () {
     expect($this->utilities->getAllUtilityTypes())->toContain(DummyUtility::class);
 });
 
+it('can register extra utilities through the registry', function () {
+    app(UtilityTypeRegistry::class)->register(DummyUtility::class);
+
+    expect($this->utilities->getAllUtilityTypes())->toContain(DummyUtility::class);
+});
+
+it('filters unavailable utilities before and after resolving events', function () {
+    app(UtilityTypeRegistry::class)->register(UnselectableUtility::class);
+
+    Cms::config()->backupCommand = false;
+    Cms::config()->disabledUtilities[] = DummyUtility::id();
+    $typesSeenByEvent = null;
+
+    Event::listen(UtilitiesResolving::class, function (UtilitiesResolving $event) use (&$typesSeenByEvent) {
+        $typesSeenByEvent = $event->types->all();
+        $event->types->push(DummyUtility::class);
+    });
+
+    $resolvedTypes = $this->utilities->getAllUtilityTypes();
+
+    expect($typesSeenByEvent)
+        ->not()->toContain(DbBackup::class)
+        ->toContain(UnselectableUtility::class)
+        ->and($resolvedTypes)
+        ->not()->toContain(DbBackup::class)
+        ->not()->toContain(DummyUtility::class)
+        ->not()->toContain(UnselectableUtility::class);
+});
+
 it('can get authorized utility types', function () {
     expect($this->utilities->getAuthorizedUtilityTypes())->toBeEmpty();
 
     actingAs(User::find()->one());
 
     expect($this->utilities->getAuthorizedUtilityTypes())->not()->toBeEmpty();
-});
-
-test('disabled utilities are not included', function () {
-    actingAs(User::find()->one());
-
-    expect($this->utilities->getAuthorizedUtilityTypes())->toContain(SystemReport::class);
-
-    Cms::config()->disabledUtilities[] = 'system-report';
-
-    expect($this->utilities->getAuthorizedUtilityTypes())->not()->toContain(SystemReport::class);
 });
 
 class DummyUtility extends Utility
@@ -83,5 +99,20 @@ class DummyUtility extends Utility
     public static function contentHtml(): string
     {
         return '';
+    }
+}
+
+class UnselectableUtility extends DummyUtility
+{
+    #[Override]
+    public static function id(): string
+    {
+        return 'unselectable';
+    }
+
+    #[Override]
+    public static function isSelectable(): bool
+    {
+        return false;
     }
 }

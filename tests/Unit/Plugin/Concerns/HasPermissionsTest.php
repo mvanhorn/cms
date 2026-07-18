@@ -4,18 +4,13 @@ declare(strict_types=1);
 
 use CraftCms\Cms\Tests\TestClasses\TestPlugin\src\TestPlugin;
 use CraftCms\Cms\User\Data\Permission;
-use CraftCms\Cms\User\Events\UserPermissionsResolving;
-use Illuminate\Contracts\Events\Dispatcher;
-use Illuminate\Support\Collection;
+use CraftCms\Cms\User\PermissionGroupRegistry;
 
 beforeEach(function () {
     app()->forgetInstance(TestPlugin::class);
 });
 
-afterEach(function () {
-    app(Dispatcher::class)->forget(UserPermissionsResolving::class);
-    app()->forgetInstance(TestPlugin::class);
-});
+afterEach(fn () => app()->forgetInstance(TestPlugin::class));
 
 it('registers a permission group for the plugin permissions', function () {
     $plugin = TestPlugin::create([
@@ -29,12 +24,22 @@ it('registers a permission group for the plugin permissions', function () {
 
     $plugin->bootHasPermissions();
 
-    $event = new UserPermissionsResolving(new Collection);
-    event($event);
+    $groups = app(PermissionGroupRegistry::class)->all();
 
-    expect($event->permissions)->toHaveCount(1)
-        ->and($event->permissions->first()->heading)->toBe('Test Plugin')
-        ->and($event->permissions->first()->permissions->pluck('key')->all())->toBe(['managePlugin']);
+    expect($groups)->toHaveCount(1)
+        ->and($groups->first()->heading)->toBe('Test Plugin')
+        ->and($groups->first()->permissions->pluck('key')->all())->toBe(['managePlugin']);
+});
+
+it('does not register an empty permission group', function () {
+    $plugin = TestPlugin::create([
+        'handle' => 'test-plugin',
+        'name' => 'Test Plugin',
+    ]);
+
+    $plugin->bootHasPermissions();
+
+    expect(app(PermissionGroupRegistry::class)->all())->toBeEmpty();
 });
 
 it('rejects invalid permission definitions', function () {

@@ -2222,9 +2222,9 @@ JS;
                 return;
             }
 
-            $yiiEvent = new RegisterTemplateRootsEvent();
+            $yiiEvent = new RegisterTemplateRootsEvent(['roots' => $event->roots]);
             Craft::$app->getView()->trigger(self::EVENT_REGISTER_CP_TEMPLATE_ROOTS, $yiiEvent);
-            $event->roots = array_merge($event->roots, $yiiEvent->roots);
+            $event->roots = $yiiEvent->roots;
         });
 
         Event::listen(SiteTemplateRootsResolving::class, function(SiteTemplateRootsResolving $event) {
@@ -2232,9 +2232,9 @@ JS;
                 return;
             }
 
-            $yiiEvent = new RegisterTemplateRootsEvent();
+            $yiiEvent = new RegisterTemplateRootsEvent(['roots' => $event->roots]);
             Craft::$app->getView()->trigger(self::EVENT_REGISTER_SITE_TEMPLATE_ROOTS, $yiiEvent);
-            $event->roots = array_merge($event->roots, $yiiEvent->roots);
+            $event->roots = $yiiEvent->roots;
         });
 
         Event::listen(function(TwigCreated $event) {

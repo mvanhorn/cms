@@ -116,12 +116,16 @@ enum TemplateMode: string
     public function templateRoots(): array
     {
         return once(function () {
-            $templateRoots = [];
-
-            event($event = match ($this) {
+            $event = match ($this) {
                 self::Cp => new CpTemplateRootsResolving,
                 self::Site => new SiteTemplateRootsResolving,
-            });
+            };
+
+            $event->roots = app(TemplateRootRegistry::class)->all($this);
+
+            event($event);
+
+            $templateRoots = [];
 
             foreach ($event->roots as $templatePath => $dir) {
                 $templatePath = strtolower(trim($templatePath, '/'));

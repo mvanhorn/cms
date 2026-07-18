@@ -7,11 +7,15 @@ use CraftCms\Cms\Section\Models\Section;
 use CraftCms\Cms\Site\Models\Site;
 use CraftCms\Cms\Support\Facades\Sites;
 use CraftCms\Cms\Support\Str;
+use CraftCms\Cms\User\Data\Permission;
 use CraftCms\Cms\User\Data\PermissionGroup;
 use CraftCms\Cms\User\Elements\User;
+use CraftCms\Cms\User\Events\UserPermissionsResolving;
 use CraftCms\Cms\User\Models\UserGroup;
+use CraftCms\Cms\User\PermissionGroupRegistry;
 use CraftCms\Cms\User\UserPermissions;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 
 use function Pest\Laravel\actingAs;
 
@@ -23,6 +27,29 @@ beforeEach(function () {
 
 test('getAllPermissions', function () {
     expect($this->userPermissions->getAllPermissions())->not()->toBeEmpty();
+});
+
+test('registry permissions are visible to resolving events without persisting event changes', function () {
+    $registry = app(PermissionGroupRegistry::class);
+    $registry->register(new PermissionGroup(
+        heading: 'Modern plugin',
+        permissions: collect([new Permission('manageModernPlugin', 'Manage modern plugin')]),
+    ));
+
+    $modernGroupWasVisible = false;
+
+    Event::listen(UserPermissionsResolving::class, function (UserPermissionsResolving $event) use (&$modernGroupWasVisible) {
+        $modernGroupWasVisible = $event->permissions->contains('heading', 'Modern plugin');
+        $event->permissions = $event->permissions->reject(fn (PermissionGroup $group) => $group->heading === 'Modern plugin');
+    });
+
+    expect($this->userPermissions->getAllPermissions()->contains(fn (PermissionGroup $group) => $group->heading === 'Modern plugin'))->toBeFalse()
+        ->and($modernGroupWasVisible)->toBeTrue();
+
+    Event::forget(UserPermissionsResolving::class);
+    $this->userPermissions->reset();
+
+    expect($this->userPermissions->getAllPermissions()->contains(fn (PermissionGroup $group) => $group->heading === 'Modern plugin'))->toBeTrue();
 });
 
 test('getAllPermissions contains headings', function (string $heading) {

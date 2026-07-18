@@ -12,6 +12,7 @@ use CraftCms\Cms\Filesystem\Filesystems\DiskFilesystem;
 use CraftCms\Cms\Filesystem\Filesystems\Local;
 use CraftCms\Cms\Filesystem\Filesystems\MissingFs;
 use CraftCms\Cms\Filesystem\Filesystems\Temp;
+use CraftCms\Cms\Filesystem\FilesystemTypeRegistry;
 use CraftCms\Cms\ProjectConfig\Events\ItemRemoved;
 use CraftCms\Cms\ProjectConfig\Events\ItemUpdated;
 use CraftCms\Cms\ProjectConfig\ProjectConfig;
@@ -29,16 +30,28 @@ it('is a singleton and is available via the facade', function () {
         ->and($this->service)->toBe(FilesystemsFacade::getFacadeRoot());
 });
 
-it('can register extra filesystem types through an event', function () {
-    expect($this->service->getAllFilesystemTypes())
-        ->toBeInstanceOf(Collection::class)
-        ->not()->toContain(Temp::class);
+it('combines registry types with per-read event changes', function () {
+    app(FilesystemTypeRegistry::class)->register(Temp::class);
 
-    Event::listen(FilesystemTypesResolving::class, function (FilesystemTypesResolving $event) {
-        $event->types->add(Temp::class);
+    $calls = 0;
+
+    Event::listen(FilesystemTypesResolving::class, function (FilesystemTypesResolving $event) use (&$calls) {
+        $calls++;
+        expect($event->types)->toContain(Local::class, Temp::class);
+        $event->types = Collection::make([Temp::class, DiskFilesystem::class]);
     });
 
-    expect($this->service->getAllFilesystemTypes())->toContain(Temp::class);
+    expect($this->service->getAllFilesystemTypes()->all())
+        ->toBe([Temp::class, DiskFilesystem::class])
+        ->and($this->service->getAllFilesystemTypes()->all())
+        ->toBe([Temp::class, DiskFilesystem::class])
+        ->and($calls)->toBe(2);
+
+    Event::forget(FilesystemTypesResolving::class);
+
+    expect($this->service->getAllFilesystemTypes())
+        ->toContain(Local::class, Temp::class)
+        ->not()->toContain(DiskFilesystem::class);
 });
 
 it('returns filesystems as a collection', function () {

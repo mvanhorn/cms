@@ -9,17 +9,9 @@ use CraftCms\Cms\Edition;
 use CraftCms\Cms\Support\Facades\Volumes;
 use CraftCms\Cms\Utility\Events\UtilitiesResolving;
 use CraftCms\Cms\Utility\Utilities\AssetIndexes;
-use CraftCms\Cms\Utility\Utilities\ClearCaches;
 use CraftCms\Cms\Utility\Utilities\DbBackup;
-use CraftCms\Cms\Utility\Utilities\DeprecationErrors;
-use CraftCms\Cms\Utility\Utilities\FindAndReplace;
-use CraftCms\Cms\Utility\Utilities\Migrations;
-use CraftCms\Cms\Utility\Utilities\PhpInfo;
 use CraftCms\Cms\Utility\Utilities\ProjectConfig as ProjectConfigUtility;
-use CraftCms\Cms\Utility\Utilities\QueueManager;
 use CraftCms\Cms\Utility\Utilities\SystemMessages as SystemMessagesUtility;
-use CraftCms\Cms\Utility\Utilities\SystemReport;
-use CraftCms\Cms\Utility\Utilities\Updates as UpdatesUtility;
 use Illuminate\Container\Attributes\Singleton;
 use Illuminate\Support\Collection;
 
@@ -30,6 +22,7 @@ readonly class Utilities
 {
     public function __construct(
         private GeneralConfig $generalConfig,
+        private UtilityTypeRegistry $utilityTypeRegistry,
     ) {}
 
     /**
@@ -39,34 +32,14 @@ readonly class Utilities
      */
     public function getAllUtilityTypes(): Collection
     {
-        $utilityTypes = Collection::make()
-            ->push(
-                UpdatesUtility::class,
-                SystemReport::class,
-                ProjectConfigUtility::class,
-                PhpInfo::class,
-            )
-            ->when(
-                Edition::isAtLeast(Edition::Pro),
-                fn (Collection $c) => $c->push(SystemMessagesUtility::class)
-            )
-            ->unless(
-                Volumes::getAllVolumes()->isEmpty(),
-                fn (Collection $c) => $c->push(AssetIndexes::class)
-            )
-            ->push(
-                QueueManager::class,
-                ClearCaches::class,
-                DeprecationErrors::class,
-            )
-            ->when(
-                $this->generalConfig->backupCommand !== false,
-                fn (Collection $c) => $c->push(DbBackup::class)
-            )
-            ->push(
-                FindAndReplace::class,
-                Migrations::class,
-            );
+        $utilityTypes = $this->utilityTypeRegistry->all()
+            /** @var class-string<Utility> $class */
+            ->reject(fn (string $class) => match ($class) {
+                SystemMessagesUtility::class => ! Edition::isAtLeast(Edition::Pro),
+                AssetIndexes::class => Volumes::getAllVolumes()->isEmpty(),
+                DbBackup::class => $this->generalConfig->backupCommand === false,
+                default => false,
+            });
 
         event($event = new UtilitiesResolving($utilityTypes));
 

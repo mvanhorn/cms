@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace CraftCms\Cms\View;
 
-use CraftCms\Cms\Blade\BladeRenderer;
 use CraftCms\Cms\Twig\Exceptions\TemplateLoaderException;
-use CraftCms\Cms\Twig\TwigRenderer;
 use CraftCms\Cms\View\Contracts\TemplateRendererInterface;
 use CraftCms\Cms\View\Events\TemplateRenderersResolving;
 use Illuminate\Container\Attributes\Scoped;
@@ -22,6 +20,7 @@ class TemplateRenderer
 
     public function __construct(
         private readonly TemplateResolver $templateResolver,
+        private readonly TemplateRendererRegistry $templateRendererRegistry,
     ) {}
 
     /**
@@ -33,12 +32,7 @@ class TemplateRenderer
             return $this->renderers;
         }
 
-        $renderers = [
-            TwigRenderer::class,
-            BladeRenderer::class,
-        ];
-
-        event($event = new TemplateRenderersResolving($renderers));
+        event($event = new TemplateRenderersResolving($this->templateRendererRegistry->all()->all()));
 
         return $this->renderers = collect($event->renderers)
             ->map(fn (string $renderer) => app($renderer));

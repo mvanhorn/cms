@@ -70,6 +70,10 @@ class UserPermissions
      */
     private Collection $permissionsByUserId;
 
+    public function __construct(
+        private readonly PermissionGroupRegistry $permissionGroupRegistry,
+    ) {}
+
     /**
      * Returns all of the known permissions, divided into groups.
      *
@@ -103,6 +107,7 @@ class UserPermissions
         $this->entryPermissions($this->allPermissions);
         $this->volumePermissions($this->allPermissions);
         $this->utilityPermissions($this->allPermissions);
+        $this->allPermissions = $this->allPermissions->concat($this->permissionGroupRegistry->all());
 
         event($event = new UserPermissionsResolving($this->allPermissions));
 

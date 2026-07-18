@@ -3,9 +3,7 @@
 declare(strict_types=1);
 
 use CraftCms\Cms\Tests\TestClasses\TestPlugin\src\TestPlugin;
-use CraftCms\Cms\View\Events\CpTemplateRootsResolving;
 use CraftCms\Cms\View\TemplateMode;
-use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Once;
 use Illuminate\View\Factory as ViewFactory;
@@ -15,7 +13,6 @@ beforeEach(function () {
 });
 
 afterEach(function () {
-    app(Dispatcher::class)->forget(CpTemplateRootsResolving::class);
     app()->forgetInstance(TestPlugin::class);
     Once::flush();
 });
@@ -29,12 +26,12 @@ it('registers the plugin template roots when views or templates exist', function
     $plugin->useBasePath(dirname(__DIR__, 3).'/TestClasses/TestPlugin/src');
     $plugin->bootHasViews();
 
-    $event = new CpTemplateRootsResolving;
-    event($event);
+    Once::flush();
+    $roots = TemplateMode::Cp->templateRoots();
 
-    expect($event->roots)
+    expect($roots)
         ->toHaveKey('test-plugin')
-        ->and($event->roots['test-plugin'])
+        ->and($roots['test-plugin'])
         ->toBe([
             dirname(__DIR__, 3).'/TestClasses/TestPlugin/resources/views',
             dirname(__DIR__, 3).'/TestClasses/TestPlugin/resources/templates',
@@ -53,10 +50,9 @@ it('does not register a template root when no templates directory exists', funct
     $plugin->useBasePath($emptyPluginPath);
     $plugin->bootHasViews();
 
-    $event = new CpTemplateRootsResolving;
-    event($event);
+    Once::flush();
 
-    expect($event->roots)->not->toHaveKey('other-plugin');
+    expect(TemplateMode::Cp->templateRoots())->not->toHaveKey('other-plugin');
 
     File::deleteDirectory(dirname($emptyPluginPath, 2));
 });

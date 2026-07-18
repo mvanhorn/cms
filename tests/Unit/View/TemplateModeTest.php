@@ -6,6 +6,7 @@ use CraftCms\Cms\Cms;
 use CraftCms\Cms\View\Events\CpTemplateRootsResolving;
 use CraftCms\Cms\View\Events\SiteTemplateRootsResolving;
 use CraftCms\Cms\View\TemplateMode;
+use CraftCms\Cms\View\TemplateRootRegistry;
 use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Once;
@@ -131,4 +132,19 @@ it('dispatches the correct event for template roots', function () {
 
     Event::assertDispatchedOnce(CpTemplateRootsResolving::class);
     Event::assertDispatchedOnce(SiteTemplateRootsResolving::class);
+});
+
+it('applies resolving events to registered template roots without mutating the registry', function () {
+    $registry = app(TemplateRootRegistry::class);
+    $registry->register(TemplateMode::Cp, 'modern', '/modern');
+
+    Event::listen(CpTemplateRootsResolving::class, function (CpTemplateRootsResolving $event) {
+        expect($event->roots)->toBe(['modern' => ['/modern']]);
+        $event->roots = ['legacy' => '/legacy'];
+    });
+
+    Once::flush();
+
+    expect(TemplateMode::Cp->templateRoots())->toBe(['legacy' => ['/legacy']])
+        ->and($registry->all(TemplateMode::Cp))->toBe(['modern' => ['/modern']]);
 });

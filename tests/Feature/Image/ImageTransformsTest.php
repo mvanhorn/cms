@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use CraftCms\Cms\Asset\Elements\Asset;
 use CraftCms\Cms\Asset\Exceptions\ImageTransformException;
 use CraftCms\Cms\Image\Contracts\ImageTransformerInterface;
 use CraftCms\Cms\Image\Data\ImageTransform;
@@ -13,6 +12,7 @@ use CraftCms\Cms\Image\Events\TransformDeletionApplying;
 use CraftCms\Cms\Image\Events\TransformSaved;
 use CraftCms\Cms\Image\Events\TransformSaving;
 use CraftCms\Cms\Image\ImageTransformer;
+use CraftCms\Cms\Image\ImageTransformerRegistry;
 use CraftCms\Cms\Image\ImageTransforms;
 use CraftCms\Cms\Image\Models\ImageTransform as ImageTransformModel;
 use CraftCms\Cms\Support\Facades\ImageTransforms as ImageTransformsFacade;
@@ -346,38 +346,28 @@ describe('deleteTransform', function () {
 });
 
 describe('getAllImageTransformers', function () {
-    it('includes the default ImageTransformer', function () {
-        $transformers = $this->service->getAllImageTransformers();
+    it('combines registry types with per-read event changes', function () {
+        app(ImageTransformerRegistry::class)->register(RegisteredImageTransformer::class);
 
-        expect($transformers)->toContain(ImageTransformer::class);
-    });
+        $calls = 0;
 
-    it('fires ImageTransformersResolving event', function () {
-        Event::fake([ImageTransformersResolving::class]);
-
-        $this->service->getAllImageTransformers();
-
-        Event::assertDispatchedOnce(ImageTransformersResolving::class);
-    });
-
-    it('allows adding custom transformers via event', function () {
-        $customTransformer = (new class implements ImageTransformerInterface
-        {
-            public function getTransformUrl(Asset $asset, ImageTransform $imageTransform, bool $immediately): string
-            {
-                return '';
-            }
-
-            public function invalidateAssetTransforms(Asset $asset): void {}
-        })::class;
-
-        Event::listen(ImageTransformersResolving::class, function (ImageTransformersResolving $event) use ($customTransformer) {
-            $event->types[] = $customTransformer;
+        Event::listen(ImageTransformersResolving::class, function (ImageTransformersResolving $event) use (&$calls) {
+            $calls++;
+            expect($event->types)->toContain(ImageTransformer::class, RegisteredImageTransformer::class);
+            $event->types = [EventImageTransformer::class, RegisteredImageTransformer::class];
         });
 
-        $transformers = $this->service->getAllImageTransformers();
+        expect($this->service->getAllImageTransformers())
+            ->toBe([EventImageTransformer::class, RegisteredImageTransformer::class])
+            ->and($this->service->getAllImageTransformers())
+            ->toBe([EventImageTransformer::class, RegisteredImageTransformer::class])
+            ->and($calls)->toBe(2);
 
-        expect($transformers)->toContain($customTransformer);
+        Event::forget(ImageTransformersResolving::class);
+
+        expect($this->service->getAllImageTransformers())
+            ->toContain(ImageTransformer::class, RegisteredImageTransformer::class)
+            ->not()->toContain(EventImageTransformer::class);
     });
 });
 
@@ -416,3 +406,7 @@ describe('reset', function () {
         expect($this->service->getAllTransforms())->toBeEmpty();
     });
 });
+
+abstract class RegisteredImageTransformer implements ImageTransformerInterface {}
+
+abstract class EventImageTransformer implements ImageTransformerInterface {}

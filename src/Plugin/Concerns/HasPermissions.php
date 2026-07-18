@@ -7,8 +7,7 @@ namespace CraftCms\Cms\Plugin\Concerns;
 use CraftCms\Cms\Plugin\Plugin;
 use CraftCms\Cms\User\Data\Permission;
 use CraftCms\Cms\User\Data\PermissionGroup;
-use CraftCms\Cms\User\Events\UserPermissionsResolving;
-use Illuminate\Support\Facades\Event;
+use CraftCms\Cms\User\PermissionGroupRegistry;
 
 /**
  * @mixin Plugin
@@ -38,13 +37,9 @@ trait HasPermissions
             sprintf('Each permission returned from `getPermissions()` needs to be an instance of `%s`', Permission::class)
         );
 
-        Event::listen(UserPermissionsResolving::class, function (UserPermissionsResolving $event) use ($permissions) {
-            $plugin = self::getInstance();
-
-            $event->permissions = $event->permissions->push(new PermissionGroup(
-                heading: $plugin->name ?? $plugin->handle,
-                permissions: $permissions,
-            ));
-        });
+        $this->app->make(PermissionGroupRegistry::class)->register(new PermissionGroup(
+            heading: $this->name ?? $this->handle,
+            permissions: $permissions,
+        ));
     }
 }

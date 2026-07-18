@@ -45,6 +45,7 @@ class ImageTransforms
     public function __construct(
         private readonly ProjectConfig $projectConfig,
         private readonly ElementCaches $elementCaches,
+        private readonly ImageTransformerRegistry $imageTransformerRegistry,
     ) {}
 
     /**
@@ -306,11 +307,7 @@ class ImageTransforms
      */
     public function getAllImageTransformers(): array
     {
-        $transformers = [
-            ImageTransformer::class,
-        ];
-
-        event($event = new ImageTransformersResolving(types: $transformers));
+        event($event = new ImageTransformersResolving(types: $this->imageTransformerRegistry->all()->all()));
 
         return $event->types;
     }

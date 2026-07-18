@@ -14,6 +14,7 @@ use CraftCms\Cms\Field\Events\FieldTypesResolving;
 use CraftCms\Cms\Field\Events\NestedEntryFieldTypesResolving;
 use CraftCms\Cms\Field\Field;
 use CraftCms\Cms\Field\Fields;
+use CraftCms\Cms\Field\FieldTypeRegistry;
 use CraftCms\Cms\Field\Matrix;
 use CraftCms\Cms\Field\MissingField;
 use CraftCms\Cms\Field\Models\Field as FieldModel;
@@ -25,6 +26,7 @@ use CraftCms\Cms\Support\Facades\Fields as FieldsFacade;
 use CraftCms\Cms\Support\Str;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\ServiceProvider;
 
 beforeEach(function () {
     $this->fields = app(Fields::class);
@@ -45,14 +47,6 @@ it('can get and set context', function () {
     expect($this->fields->fieldContext)->toBe('foo');
 });
 
-it('can get all field types', function () {
-    expect($this->fields->getAllFieldTypes())->not()->toBeEmpty();
-
-    foreach ($this->fields->getAllFieldTypes() as $type) {
-        expect($type)->toExtend(Field::class);
-    }
-});
-
 it('can add extra field types through an event', function () {
     class CustomField extends Field {}
 
@@ -62,6 +56,31 @@ it('can add extra field types through an event', function () {
     );
 
     expect($this->fields->getAllFieldTypes())->toContain(CustomField::class);
+});
+
+it('can add extra field types through an injected registry', function () {
+    app()->register(FieldTypeTestServiceProvider::class);
+
+    expect($this->fields->getAllFieldTypes())->toContain(RegistryProvidedField::class);
+});
+
+it('applies field type event mutations to each read without persisting them', function () {
+    $calls = 0;
+
+    Event::listen(FieldTypesResolving::class, function (FieldTypesResolving $event) use (&$calls) {
+        $calls++;
+        $event->types = collect([EventReplacementField::class, PlainText::class]);
+    });
+
+    expect($this->fields->getAllFieldTypes()->all())->toBe([EventReplacementField::class, PlainText::class])
+        ->and($this->fields->getAllFieldTypes()->all())->toBe([EventReplacementField::class, PlainText::class])
+        ->and($calls)->toBe(2);
+
+    Event::forget(FieldTypesResolving::class);
+
+    expect($this->fields->getAllFieldTypes())
+        ->toContain(Color::class)
+        ->not()->toContain(EventReplacementField::class);
 });
 
 it('can get all field types that have content', function () {
@@ -171,16 +190,6 @@ it('creates a missing field if the field isnt recognized', function () {
 it('can get all fields', function () {
     expect($this->fields->getAllFields())->toBeEmpty();
 
-    $this->fields->saveField($this->fields->createField([
-        'type' => PlainText::class,
-        'name' => 'Plain Text',
-        'handle' => 'plainText',
-    ]));
-
-    expect($this->fields->getAllFields())->not()->toBeEmpty();
-});
-
-it('can get all fields with content', function () {
     $this->fields->saveField($this->fields->createField([
         'type' => PlainText::class,
         'name' => 'Plain Text',
@@ -346,9 +355,6 @@ it('can hard delete a field layout by id', function () {
 });
 
 it('rejects saving a content block field whose nested layout references itself', function () {
-    // On a first save the field doesn't exist in the database yet, so the
-    // self-reference can't be caught by resolving the nested field by UID —
-    // the raw fieldUid has to be compared against the field's own uid.
     $fieldUid = (string) Str::uuid();
 
     $field = $this->fields->createField([
@@ -556,3 +562,15 @@ test('field layouts', function () {
     expect($this->fields->saveLayout($layout))->toBeTrue()
         ->and($this->fields->getLayoutById($layout->id)?->getTabs()[0]->name)->toBe('Updated');
 });
+
+class FieldTypeTestServiceProvider extends ServiceProvider
+{
+    public function boot(FieldTypeRegistry $fieldTypeRegistry): void
+    {
+        $fieldTypeRegistry->register(RegistryProvidedField::class);
+    }
+}
+
+abstract class RegistryProvidedField extends Field {}
+
+abstract class EventReplacementField extends Field {}

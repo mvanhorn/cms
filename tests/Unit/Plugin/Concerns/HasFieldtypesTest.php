@@ -2,18 +2,11 @@
 
 declare(strict_types=1);
 
-use CraftCms\Cms\Field\Events\FieldTypesResolving;
-use CraftCms\Cms\Field\PlainText;
+use CraftCms\Cms\Field\Field;
+use CraftCms\Cms\Field\Fields;
 use CraftCms\Cms\Tests\TestClasses\TestPlugin\src\TestPlugin;
-use Illuminate\Contracts\Events\Dispatcher;
-use Illuminate\Support\Collection;
 
 beforeEach(function () {
-    app()->forgetInstance(TestPlugin::class);
-});
-
-afterEach(function () {
-    app(Dispatcher::class)->forget(FieldTypesResolving::class);
     app()->forgetInstance(TestPlugin::class);
 });
 
@@ -23,16 +16,15 @@ it('registers configured field types', function () {
         'name' => 'Test Plugin',
     ]);
 
-    $plugin->setFieldTypes([PlainText::class]);
+    $plugin->setFieldTypes([TestPluginFieldType::class]);
     $plugin->bootHasFieldTypes();
 
-    $event = new FieldTypesResolving(new Collection);
-    event($event);
-
-    expect($event->types->all())->toContain(PlainText::class);
+    expect(app(Fields::class)->getAllFieldTypes())->toContain(TestPluginFieldType::class);
 });
 
-it('does not register field type listeners when none are configured', function () {
+it('does not register field types when none are configured', function () {
+    $fields = app(Fields::class);
+    $types = $fields->getAllFieldTypes()->all();
     $plugin = TestPlugin::create([
         'handle' => 'test-plugin',
         'name' => 'Test Plugin',
@@ -40,8 +32,7 @@ it('does not register field type listeners when none are configured', function (
 
     $plugin->bootHasFieldTypes();
 
-    $event = new FieldTypesResolving(new Collection);
-    event($event);
-
-    expect($event->types->all())->toBe([]);
+    expect($fields->getAllFieldTypes()->all())->toBe($types);
 });
+
+abstract class TestPluginFieldType extends Field {}

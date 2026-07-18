@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace CraftCms\Cms\Element;
 
-use CraftCms\Cms\Address\Elements\Address;
-use CraftCms\Cms\Asset\Elements\Asset;
 use CraftCms\Cms\Component\ComponentHelper;
 use CraftCms\Cms\Database\Table;
 use CraftCms\Cms\Element\Contracts\ElementInterface;
@@ -56,6 +54,7 @@ class Elements
 
     public function __construct(
         private readonly ElementPlaceholders $placeholders,
+        private readonly ElementTypeRegistry $elementTypeRegistry,
     ) {}
 
     /**
@@ -116,14 +115,7 @@ class Elements
      */
     public function getAllElementTypes(): array
     {
-        $elementTypes = [
-            Address::class,
-            Asset::class,
-            Entry::class,
-            User::class,
-        ];
-
-        event($event = new ElementTypesResolving($elementTypes));
+        event($event = new ElementTypesResolving($this->elementTypeRegistry->all()->all()));
 
         return $event->types;
     }
