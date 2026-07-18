@@ -16,7 +16,6 @@ use CraftCms\DependencyAwareCache\Dependency\TagDependency;
 use CraftCms\DependencyAwareCache\Facades\DependencyCache;
 use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Pagination\AbstractPaginator;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Date;
 use InvalidArgumentException;
 
@@ -38,6 +37,7 @@ class TemplateCaches
 
     public function __construct(
         private readonly DependencyCollector $dependencyCollector,
+        private readonly TemplateCacheCollectorRegistry $collectorRegistry,
     ) {}
 
     public function getTemplateCache(string $key, bool $global, bool $registerResources = false): ?string
@@ -144,7 +144,14 @@ class TemplateCaches
             return $this->collectors;
         }
 
-        event($event = new TemplateCacheCollectorsResolving(Collection::make()));
+        $extensionTypes = $this->collectorRegistry
+            ->all()
+            ->reject(fn (string $type) => in_array($type, [
+                DependencyCollector::class,
+                ResourceCollector::class,
+            ], true));
+
+        event($event = new TemplateCacheCollectorsResolving($extensionTypes));
 
         $this->collectors = collect([
             DependencyCollector::class,

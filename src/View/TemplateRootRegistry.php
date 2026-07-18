@@ -19,6 +19,13 @@ class TemplateRootRegistry
         }
     }
 
+    public function remove(TemplateMode $mode, string ...$namespaces): void
+    {
+        foreach ($namespaces as $namespace) {
+            unset($this->roots[$mode->value][$namespace]);
+        }
+    }
+
     /** @return array<string, list<string>> */
     public function all(TemplateMode $mode): array
     {

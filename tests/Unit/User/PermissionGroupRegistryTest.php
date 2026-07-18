@@ -36,3 +36,12 @@ it('returns isolated permission group snapshots', function () {
         ->and($stored->first()->permissions->first()->label)->toBe('Manage plugin')
         ->and($stored->first()->permissions->first()->nested->first()->label)->toBe('Manage nested plugin');
 });
+
+it('removes permission groups by handle', function () {
+    $registry = app(PermissionGroupRegistry::class);
+
+    $registry->register(new PermissionGroup('Before'), new PermissionGroup('Plugin'), new PermissionGroup('After'));
+    $registry->remove('before', 'missing');
+
+    expect($registry->all()->pluck('handle')->all())->toBe(['plugin', 'after']);
+});

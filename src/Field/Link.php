@@ -19,13 +19,8 @@ use CraftCms\Cms\Field\Contracts\MergeableFieldInterface;
 use CraftCms\Cms\Field\Contracts\TracksReferencesFieldInterface;
 use CraftCms\Cms\Field\Data\LinkData;
 use CraftCms\Cms\Field\Events\LinkTypesResolving;
-use CraftCms\Cms\Field\LinkTypes\Asset;
 use CraftCms\Cms\Field\LinkTypes\BaseLinkType;
 use CraftCms\Cms\Field\LinkTypes\BaseTextLinkType;
-use CraftCms\Cms\Field\LinkTypes\Email as EmailType;
-use CraftCms\Cms\Field\LinkTypes\Entry;
-use CraftCms\Cms\Field\LinkTypes\Phone;
-use CraftCms\Cms\Field\LinkTypes\Sms;
 use CraftCms\Cms\Field\LinkTypes\Url as UrlType;
 use CraftCms\Cms\Gql\GqlEntityRegistry;
 use CraftCms\Cms\Gql\Types\Generators\LinkDataType;
@@ -52,7 +47,7 @@ class Link extends Field implements CrossSiteCopyableFieldInterface, InlineEdita
 {
     use ProvidesLinkField;
 
-    private static array $_types;
+    private static ?array $_types = null;
 
     #[Override]
     public static function displayName(): string
@@ -98,13 +93,10 @@ class Link extends Field implements CrossSiteCopyableFieldInterface, InlineEdita
     {
         if (! isset(self::$_types)) {
             /** @var class-string<BaseLinkType>[] $types */
-            $types = [
-                Asset::class,
-                EmailType::class,
-                Entry::class,
-                Phone::class,
-                Sms::class,
-            ];
+            $types = app(LinkTypeRegistry::class)
+                ->all()
+                ->reject(fn (string $type) => $type === UrlType::class)
+                ->all();
 
             // Fire a registerLinkTypes event
             event($event = new LinkTypesResolving($types));

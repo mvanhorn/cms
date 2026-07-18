@@ -22,13 +22,8 @@ use CraftCms\Cms\Gql\Contracts\SingularTypeInterface;
 use CraftCms\Cms\Gql\Data\GqlSchema;
 use CraftCms\Cms\Gql\Data\GqlToken;
 use CraftCms\Cms\Gql\Directives\Directive;
-use CraftCms\Cms\Gql\Directives\FormatDateTime;
-use CraftCms\Cms\Gql\Directives\Markdown;
-use CraftCms\Cms\Gql\Directives\Money;
 use CraftCms\Cms\Gql\Directives\ParseRefs;
-use CraftCms\Cms\Gql\Directives\StripTags;
 use CraftCms\Cms\Gql\Directives\Transform;
-use CraftCms\Cms\Gql\Directives\Trim;
 use CraftCms\Cms\Gql\Events\ExecutedGqlQuery;
 use CraftCms\Cms\Gql\Events\GqlDirectivesResolving;
 use CraftCms\Cms\Gql\Events\GqlMutationsResolving;
@@ -164,6 +159,7 @@ class Gql
     public function __construct(
         private readonly ProjectConfig $projectConfig,
         private readonly ElementCaches $elementCaches,
+        private readonly GqlDirectiveRegistry $directiveRegistry,
     ) {}
 
     /**
@@ -1117,25 +1113,17 @@ class Gql
      */
     private function _loadGqlDirectives(?GqlSchema $schema): array
     {
+        $scope = $schema === null ? [] : $schema->scope;
+
         /** @var class-string<Directive>[] $directiveClasses */
-        $directiveClasses = [
-            // Directives
-            FormatDateTime::class,
-            Markdown::class,
-            Money::class,
-            StripTags::class,
-            Trim::class,
-        ];
-
-        if ($schema !== null) {
-            if (in_array('directive:parseRefs', $schema->scope)) {
-                $directiveClasses[] = ParseRefs::class;
-            }
-
-            if (in_array('directive:transform', $schema->scope)) {
-                $directiveClasses[] = Transform::class;
-            }
-        }
+        $directiveClasses = $this->directiveRegistry
+            ->all()
+            ->reject(fn (string $directive) => match ($directive) {
+                ParseRefs::class => ! in_array('directive:parseRefs', $scope),
+                Transform::class => ! in_array('directive:transform', $scope),
+                default => false,
+            })
+            ->all();
 
         event($event = new GqlDirectivesResolving(directives: $directiveClasses));
         $directiveClasses = $event->directives;

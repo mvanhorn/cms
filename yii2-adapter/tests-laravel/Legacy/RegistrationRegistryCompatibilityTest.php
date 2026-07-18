@@ -3,15 +3,21 @@
 declare(strict_types=1);
 
 use craft\base\Event as YiiEvent;
+use craft\events\RegisterEmailMessagesEvent;
 use craft\events\RegisterTemplateRootsEvent;
 use craft\events\RegisterUserPermissionsEvent;
+use craft\services\SystemMessages as LegacySystemMessages;
 use craft\services\UserPermissions as LegacyUserPermissions;
 use craft\web\View as LegacyView;
 use CraftCms\Cms\Plugin\Plugins;
+use CraftCms\Cms\Support\Facades\I18N;
 use CraftCms\Cms\Support\Facades\Sections;
 use CraftCms\Cms\Support\Facades\Sites;
 use CraftCms\Cms\Support\Facades\UserGroups;
 use CraftCms\Cms\Support\Facades\Volumes;
+use CraftCms\Cms\SystemMessage\Models\SystemMessage;
+use CraftCms\Cms\SystemMessage\SystemMessageRegistry;
+use CraftCms\Cms\SystemMessage\SystemMessages;
 use CraftCms\Cms\User\Data\Permission;
 use CraftCms\Cms\User\Data\PermissionGroup;
 use CraftCms\Cms\User\PermissionGroupRegistry;
@@ -26,7 +32,46 @@ afterEach(function() {
     YiiEvent::off(LegacyUserPermissions::class, LegacyUserPermissions::EVENT_REGISTER_PERMISSIONS);
     YiiEvent::off(LegacyView::class, LegacyView::EVENT_REGISTER_CP_TEMPLATE_ROOTS);
     YiiEvent::off(LegacyView::class, LegacyView::EVENT_REGISTER_SITE_TEMPLATE_ROOTS);
+    YiiEvent::off(LegacySystemMessages::class, LegacySystemMessages::EVENT_REGISTER_MESSAGES);
     Once::flush();
+});
+
+it('exposes registered system messages to the legacy replacement event', function() {
+    I18N::shouldReceive('getSiteLocaleIds')->andReturn(collect([app()->getLocale()]));
+    I18N::shouldReceive('translate')->andReturnUsing(fn(string $message) => $message);
+
+    app(SystemMessageRegistry::class)->register('modern', fn() => new SystemMessage([
+        'key' => 'modern',
+        'heading' => 'Modern message',
+        'subject' => 'Modern message',
+        'body' => 'Modern message',
+    ]));
+
+    $modernMessageWasVisible = false;
+
+    YiiEvent::on(
+        LegacySystemMessages::class,
+        LegacySystemMessages::EVENT_REGISTER_MESSAGES,
+        function(RegisterEmailMessagesEvent $event) use (&$modernMessageWasVisible) {
+            $modernMessageWasVisible = collect($event->messages)->contains(
+                fn(array $message) => $message['key'] === 'modern',
+            );
+            $event->messages = [[
+                'key' => 'legacy',
+                'heading' => 'Legacy message',
+                'subject' => 'Legacy message',
+                'body' => 'Legacy message',
+            ]];
+        },
+    );
+
+    expect(app(SystemMessages::class)->getAllDefaultMessages()->keys()->all())->toBe(['legacy'])
+        ->and($modernMessageWasVisible)->toBeTrue();
+
+    YiiEvent::off(LegacySystemMessages::class, LegacySystemMessages::EVENT_REGISTER_MESSAGES);
+    app()->forgetInstance(SystemMessages::class);
+
+    expect(app(SystemMessages::class)->getAllDefaultMessages())->toHaveKey('modern');
 });
 
 it('exposes registered permission groups to the legacy resolving event', function() {

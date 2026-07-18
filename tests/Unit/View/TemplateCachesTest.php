@@ -9,6 +9,7 @@ use CraftCms\Cms\View\CacheCollectors\DependencyCollector;
 use CraftCms\Cms\View\Contracts\CacheCollectorInterface;
 use CraftCms\Cms\View\Data\TemplateCacheContext;
 use CraftCms\Cms\View\Events\TemplateCacheCollectorsResolving;
+use CraftCms\Cms\View\TemplateCacheCollectorRegistry;
 use CraftCms\Cms\View\TemplateCaches;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\Paginator;
@@ -27,19 +28,31 @@ class TestTemplateCacheCollector implements CacheCollectorInterface
 
     public function begin(TemplateCacheContext $context): void
     {
-        self::$calls[] = ['begin', $context->cacheKey];
+        static::$calls[] = ['begin', $context->cacheKey];
     }
 
     public function end(TemplateCacheContext $context): array
     {
-        self::$calls[] = ['end', $context->cacheKey];
+        static::$calls[] = ['end', $context->cacheKey];
 
         return ['applied' => true];
     }
 
     public function apply(mixed $payload, TemplateCacheContext $context): void
     {
-        self::$calls[] = ['apply', $context->cacheKey, $payload];
+        static::$calls[] = ['apply', $context->cacheKey, $payload];
+    }
+}
+
+class EventTemplateCacheCollector extends TestTemplateCacheCollector
+{
+    #[Override]
+    public static array $calls = [];
+
+    #[Override]
+    public static function key(): string
+    {
+        return 'event-collector';
     }
 }
 
@@ -52,21 +65,19 @@ beforeEach(function () {
         'hasUrls' => true,
     ]));
     TestTemplateCacheCollector::$calls = [];
+    EventTemplateCacheCollector::$calls = [];
 });
 
-it('dispatches the collector registration event', function () {
-    Event::fake(TemplateCacheCollectorsResolving::class);
+it('runs registered collectors through a cached compatibility-event snapshot', function () {
+    app(TemplateCacheCollectorRegistry::class)->register(TestTemplateCacheCollector::class);
 
-    app(TemplateCaches::class)->startTemplateCache(global: true);
+    $eventCalls = 0;
+    $registeredTypeWasVisible = false;
 
-    Event::assertDispatched(TemplateCacheCollectorsResolving::class);
-});
-
-it('runs event-registered collectors', function () {
-    Event::listen(TemplateCacheCollectorsResolving::class, function (TemplateCacheCollectorsResolving $event) {
-        if ($event->types->doesntContain(TestTemplateCacheCollector::class)) {
-            $event->types->add(TestTemplateCacheCollector::class);
-        }
+    Event::listen(TemplateCacheCollectorsResolving::class, function (TemplateCacheCollectorsResolving $event) use (&$eventCalls, &$registeredTypeWasVisible) {
+        $eventCalls++;
+        $registeredTypeWasVisible = $event->types->contains(TestTemplateCacheCollector::class);
+        $event->types = collect([EventTemplateCacheCollector::class]);
     });
 
     $service = app(TemplateCaches::class);
@@ -75,17 +86,31 @@ it('runs event-registered collectors', function () {
     $service->endTemplateCache('collector-cache', true, null, null, 'cached body');
     $service->getTemplateCache('collector-cache', true);
 
-    expect(collect(TestTemplateCacheCollector::$calls)->contains(
-        fn (array $call) => $call === ['end', 'template::collector-cache::1'],
-    ))->toBeTrue()
-        ->and(collect(TestTemplateCacheCollector::$calls)->contains(
+    expect(collect(EventTemplateCacheCollector::$calls)->pluck(0))->toContain('end', 'apply')
+        ->and(collect(EventTemplateCacheCollector::$calls)->contains(
             fn (array $call) => $call[0] === 'apply' &&
-                $call[1] === 'template::collector-cache::1' &&
                 ($call[2] ?? null) === ['applied' => true],
-        ))->toBeTrue();
+        ))->toBeTrue()
+        ->and(TestTemplateCacheCollector::$calls)->toBe([])
+        ->and($eventCalls)->toBe(1)
+        ->and($registeredTypeWasVisible)->toBeTrue();
+
+    Event::forget(TemplateCacheCollectorsResolving::class);
+    TestTemplateCacheCollector::$calls = [];
+    app()->forgetScopedInstances();
+
+    $service = app(TemplateCaches::class);
+    $service->startTemplateCache(global: true);
+    $service->endTemplateCache('registry-cache', true, null, null, 'cached body');
+
+    expect(collect(TestTemplateCacheCollector::$calls)->pluck(0))->toContain('end');
 });
 
 it('applies cached dependency info on cache hits', function () {
+    Event::listen(TemplateCacheCollectorsResolving::class, function (TemplateCacheCollectorsResolving $event) {
+        $event->types = collect();
+    });
+
     Cache::put('template::dependency-cache::1', [
         'body' => 'cached body',
         'cacheInfo' => [

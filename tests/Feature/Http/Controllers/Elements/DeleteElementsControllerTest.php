@@ -7,6 +7,7 @@ use CraftCms\Cms\Element\Contracts\ElementInterface;
 use CraftCms\Cms\Element\DeletionBlockers\BaseDeletionBlocker;
 use CraftCms\Cms\Element\ElementCollection;
 use CraftCms\Cms\Element\Elements as ElementsService;
+use CraftCms\Cms\Element\ElementTypeRegistry;
 use CraftCms\Cms\Element\Events\DefineDeletionBlockers;
 use CraftCms\Cms\Element\Events\ElementDeleting;
 use CraftCms\Cms\Element\Jobs\ReplaceRelations;
@@ -139,11 +140,14 @@ describe('destroy', function () {
             ->all();
 
         app()->bind(ElementsService::class, function () use (&$deletedIds) {
-            return new class(app(ElementPlaceholders::class), $deletedIds) extends ElementsService
+            return new class(app(ElementPlaceholders::class), app(ElementTypeRegistry::class), $deletedIds) extends ElementsService
             {
-                public function __construct(ElementPlaceholders $placeholders, private array &$deletedIds)
-                {
-                    parent::__construct($placeholders);
+                public function __construct(
+                    ElementPlaceholders $placeholders,
+                    ElementTypeRegistry $elementTypeRegistry,
+                    private array &$deletedIds,
+                ) {
+                    parent::__construct($placeholders, $elementTypeRegistry);
                 }
 
                 public function deleteElement(ElementInterface $element, bool $hard = false): bool

@@ -3,75 +3,45 @@
 declare(strict_types=1);
 
 use CraftCms\Cms\Asset\Elements\Asset;
-use CraftCms\Cms\Cms;
 use CraftCms\Cms\Entry\Elements\Entry;
 use CraftCms\Cms\Gql\ArgumentManager;
 use CraftCms\Cms\Gql\Contracts\ArgumentHandlerInterface;
-use CraftCms\Cms\Gql\Data\GqlSchema;
 use CraftCms\Cms\Gql\Events\GqlArgumentHandlersResolving;
-use CraftCms\Cms\Gql\Events\GqlQueriesResolving;
-use CraftCms\Cms\Gql\Gql;
+use CraftCms\Cms\Gql\GqlArgumentHandlerRegistry;
 use CraftCms\Cms\Gql\Handlers\RelatedAssets;
 use CraftCms\Cms\Gql\Handlers\RelatedEntries;
-use GraphQL\Type\Definition\ResolveInfo;
-use GraphQL\Type\Definition\Type;
 use Illuminate\Support\Facades\Event;
 
-beforeEach(function () {
-    app(Gql::class)->flushCaches();
-    app(Gql::class)->setActiveSchema(new GqlSchema);
-    Cms::config()->enableGraphqlCaching = false;
-});
+it('applies compatibility-event changes without mutating registered handlers', function () {
+    $registry = app(GqlArgumentHandlerRegistry::class);
+    $registry->register('initial', MultiplyArgumentHandler::class);
 
-it('registers custom argument handlers for gql execution', function () {
-    Event::listen(GqlQueriesResolving::class, function (GqlQueriesResolving $event) {
-        $event->queries['integrationQuery'] = [
-            'type' => Type::string(),
-            'args' => [
-                'initial' => Type::int(),
-                'multiplier' => Type::int(),
-                'result' => Type::int(),
-                'wipeInitial' => Type::boolean(),
-            ],
-            'resolve' => function ($source, array $arguments, $context, ResolveInfo $resolveInfo) {
-                if (! empty($context['argumentManager'])) {
-                    $arguments = $context['argumentManager']->prepareArguments($arguments);
-                }
+    $registeredHandlerWasVisible = false;
 
-                ksort($arguments);
-
-                return json_encode($arguments);
-            },
-        ];
+    Event::listen(GqlArgumentHandlersResolving::class, function (GqlArgumentHandlersResolving $event) use (&$registeredHandlerWasVisible) {
+        $registeredHandlerWasVisible = $event->handlers['initial'] === MultiplyArgumentHandler::class;
+        $event->handlers['initial'] = new ReplaceArgumentHandler;
     });
 
-    $handler = new class implements ArgumentHandlerInterface
-    {
-        public function handleArgumentCollection(array $argumentList = []): array
-        {
-            $argumentList['result'] = $argumentList['initial'] * $argumentList['multiplier'];
+    expect(new ArgumentManager()->prepareArguments([
+        'initial' => 5,
+        'multiplier' => 2,
+    ]))->toBe([
+        'initial' => 5,
+        'multiplier' => 2,
+        'result' => 99,
+    ])->and($registeredHandlerWasVisible)->toBeTrue();
 
-            if (! empty($argumentList['wipeInitial'])) {
-                unset($argumentList['initial']);
-            }
+    Event::forget(GqlArgumentHandlersResolving::class);
 
-            return $argumentList;
-        }
-
-        public function setArgumentManager(ArgumentManager $argumentManager): void {}
-    };
-
-    Event::listen(GqlArgumentHandlersResolving::class, function (GqlArgumentHandlersResolving $event) use ($handler) {
-        $event->handlers['initial'] = $handler;
-    });
-
-    $result = app(Gql::class)->executeQuery(new GqlSchema(['id' => 1]), '{integrationQuery (initial: 5 multiplier: 2)}');
-
-    expect(json_decode((string) $result['data']['integrationQuery'], true))->toBe([
+    expect(new ArgumentManager()->prepareArguments([
+        'initial' => 5,
+        'multiplier' => 2,
+    ]))->toBe([
         'initial' => 5,
         'multiplier' => 2,
         'result' => 10,
-    ]);
+    ])->and($registry->all()->get('initial'))->toBe(MultiplyArgumentHandler::class);
 });
 
 it('prepares relation arguments with the registered handlers', function () {
@@ -114,3 +84,27 @@ it('prepares relation arguments with the registered handlers', function () {
         ],
     ]);
 });
+
+class MultiplyArgumentHandler implements ArgumentHandlerInterface
+{
+    public function handleArgumentCollection(array $argumentList = []): array
+    {
+        $argumentList['result'] = $argumentList['initial'] * $argumentList['multiplier'];
+
+        return $argumentList;
+    }
+
+    public function setArgumentManager(ArgumentManager $argumentManager): void {}
+}
+
+class ReplaceArgumentHandler implements ArgumentHandlerInterface
+{
+    public function handleArgumentCollection(array $argumentList = []): array
+    {
+        $argumentList['result'] = 99;
+
+        return $argumentList;
+    }
+
+    public function setArgumentManager(ArgumentManager $argumentManager): void {}
+}

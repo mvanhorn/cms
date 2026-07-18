@@ -19,13 +19,15 @@ use Tpetry\QueryExpressions\Language\CaseRule;
 use Tpetry\QueryExpressions\Operator\Comparison\Equal;
 use Tpetry\QueryExpressions\Value\Value;
 
-use function CraftCms\Cms\t;
-
 #[Singleton]
 class SystemMessages
 {
     /** @var Collection<SystemMessage>|null */
     private ?Collection $defaultMessages = null;
+
+    public function __construct(
+        private readonly SystemMessageRegistry $messageRegistry,
+    ) {}
 
     /**
      * Returns all the default system email messages, without subject/body overrides.
@@ -44,32 +46,7 @@ class SystemMessages
             app()->setLocale(Sites::getPrimarySite()->getLanguage());
         }
 
-        $messages = collect([
-            new SystemMessage([
-                'key' => 'account_activation',
-                'heading' => t('account_activation_heading'),
-                'subject' => t('account_activation_subject'),
-                'body' => t('account_activation_body'),
-            ]),
-            new SystemMessage([
-                'key' => 'verify_new_email',
-                'heading' => t('verify_new_email_heading'),
-                'subject' => t('verify_new_email_subject'),
-                'body' => t('verify_new_email_body'),
-            ]),
-            new SystemMessage([
-                'key' => 'forgot_password',
-                'heading' => t('forgot_password_heading'),
-                'subject' => t('forgot_password_subject'),
-                'body' => t('forgot_password_body'),
-            ]),
-            new SystemMessage([
-                'key' => 'test_email',
-                'heading' => t('test_email_heading'),
-                'subject' => t('test_email_subject'),
-                'body' => t('test_email_body'),
-            ]),
-        ]);
+        $messages = $this->messageRegistry->resolve();
 
         event($event = new SystemMessagesResolving($messages));
 

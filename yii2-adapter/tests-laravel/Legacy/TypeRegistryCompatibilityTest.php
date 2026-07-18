@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use craft\base\Event as YiiEvent;
 use craft\events\RegisterComponentTypesEvent;
+use craft\fields\Link as LegacyLink;
 use craft\services\Dashboard as LegacyDashboard;
 use craft\services\Elements as LegacyElements;
 use craft\services\Fields as LegacyFields;
@@ -24,6 +25,9 @@ use CraftCms\Cms\Field\Color;
 use CraftCms\Cms\Field\Field;
 use CraftCms\Cms\Field\Fields;
 use CraftCms\Cms\Field\FieldTypeRegistry;
+use CraftCms\Cms\Field\Link as CoreLink;
+use CraftCms\Cms\Field\LinkTypeRegistry;
+use CraftCms\Cms\Field\LinkTypes\Url;
 use CraftCms\Cms\Field\PlainText;
 use CraftCms\Cms\Filesystem\Filesystems;
 use CraftCms\Cms\Filesystem\Filesystems\Local;
@@ -54,9 +58,42 @@ afterEach(function() {
         LegacyUtilities::class => LegacyUtilities::EVENT_REGISTER_UTILITIES,
         LegacyFilesystems::class => LegacyFilesystems::EVENT_REGISTER_FILESYSTEM_TYPES,
         LegacyImageTransforms::class => LegacyImageTransforms::EVENT_REGISTER_IMAGE_TRANSFORMERS,
+        LegacyLink::class => LegacyLink::EVENT_REGISTER_LINK_TYPES,
     ] as $class => $event) {
         YiiEvent::off($class, $event);
     }
+
+    resetAdapterLinkTypes();
+});
+
+it('applies the legacy link type event to the cached registry catalog while preserving the URL type', function() {
+    resetAdapterLinkTypes();
+    app(LinkTypeRegistry::class)->register(AdapterRegistryLink::class);
+
+    $eventCalls = 0;
+    $modernTypeWasVisible = false;
+
+    YiiEvent::on(LegacyLink::class, LegacyLink::EVENT_REGISTER_LINK_TYPES, function(RegisterComponentTypesEvent $event) use (&$eventCalls, &$modernTypeWasVisible) {
+        $eventCalls++;
+        $modernTypeWasVisible = in_array(AdapterRegistryLink::class, $event->types, true);
+        $event->types = [AdapterRegistryLink::class];
+    });
+
+    $types = LegacyLink::types();
+
+    expect($types)->toHaveKey('adapterRegistry', AdapterRegistryLink::class)
+        ->toHaveKey('url', Url::class)
+        ->not()->toHaveKeys(['asset', 'email', 'entry', 'phone', 'sms'])
+        ->and(array_search(AdapterRegistryLink::class, $types, true))->toBeLessThan(array_search(Url::class, $types, true))
+        ->and(LegacyLink::types())->toBe($types)
+        ->and($eventCalls)->toBe(1)
+        ->and($modernTypeWasVisible)->toBeTrue();
+
+    YiiEvent::off(LegacyLink::class, LegacyLink::EVENT_REGISTER_LINK_TYPES);
+    resetAdapterLinkTypes();
+
+    expect(LegacyLink::types())->toHaveKey('adapterRegistry', AdapterRegistryLink::class)
+        ->toHaveKey('url', Url::class);
 });
 
 it('applies legacy type registration events to a fresh modern registry snapshot', function(
@@ -236,4 +273,17 @@ abstract class AdapterRegistryImageTransformer implements ImageTransformerInterf
 
 abstract class AdapterRetainedImageTransformer implements ImageTransformerInterface
 {
+}
+
+class AdapterRegistryLink extends Url
+{
+    public static function id(): string
+    {
+        return 'adapterRegistry';
+    }
+}
+
+function resetAdapterLinkTypes(): void
+{
+    new ReflectionProperty(CoreLink::class, '_types')->setValue(null);
 }

@@ -19,6 +19,7 @@ use CraftCms\Cms\Gql\Events\GqlTypesResolving;
 use CraftCms\Cms\Gql\Events\GqlValidationRulesResolving;
 use CraftCms\Cms\Gql\Exceptions\GqlException;
 use CraftCms\Cms\Gql\Gql;
+use CraftCms\Cms\Gql\GqlDirectiveRegistry;
 use CraftCms\Cms\Gql\GqlEntityRegistry;
 use CraftCms\Cms\Gql\Interfaces\Elements\User as UserInterface;
 use CraftCms\Cms\Gql\TypeLoader;
@@ -80,11 +81,41 @@ it('dispatches mutation registration events', function () {
     expect($mutations)->toHaveKey('mockMutation');
 });
 
-it('dispatches directive and type registration events', function () {
-    Event::listen(GqlDirectivesResolving::class, function (GqlDirectivesResolving $event) {
-        $event->directives[] = MockDirective::class;
+it('applies directive event changes to the cached schema without mutating the registry', function () {
+    $registry = app(GqlDirectiveRegistry::class);
+    $registry->register(MockDirective::class);
+
+    $eventCalls = 0;
+    $registeredDirectiveWasVisible = false;
+
+    Event::listen(GqlDirectivesResolving::class, function (GqlDirectivesResolving $event) use (&$eventCalls, &$registeredDirectiveWasVisible) {
+        $eventCalls++;
+        $registeredDirectiveWasVisible = in_array(MockDirective::class, $event->directives, true);
+        $event->directives = array_values(array_diff($event->directives, [MockDirective::class]));
     });
 
+    $gql = app(Gql::class);
+    $schema = $gql->getSchemaDef(new GqlSchema);
+
+    expect($schema->getDirective(MockDirective::name()))->toBeNull()
+        ->and($gql->getSchemaDef())->toBe($schema)
+        ->and($eventCalls)->toBe(1)
+        ->and($registeredDirectiveWasVisible)->toBeTrue();
+
+    Event::forget(GqlDirectivesResolving::class);
+    $gql->flushCaches();
+
+    $schema = $gql->getSchemaDef(new GqlSchema([
+        'scope' => ['directive:parseRefs', 'directive:transform'],
+    ]));
+
+    expect($schema->getDirective(MockDirective::name()))->not->toBeNull()
+        ->and($schema->getDirective('parseRefs'))->not->toBeNull()
+        ->and($schema->getDirective('transform'))->not->toBeNull()
+        ->and($registry->all())->toContain(MockDirective::class);
+});
+
+it('dispatches type registration events', function () {
     Event::listen(GqlTypesResolving::class, function (GqlTypesResolving $event) {
         $event->types[] = MockType::class;
     });
@@ -93,8 +124,7 @@ it('dispatches directive and type registration events', function () {
 
     $schema = app(Gql::class)->getSchemaDef();
 
-    expect($schema->getDirective(MockDirective::name()))->not->toBeNull()
-        ->and($schema->getType(MockType::getName()))->not->toBeNull();
+    expect($schema->getType(MockType::getName()))->not->toBeNull();
 });
 
 it('dispatches schema component registration events', function () {

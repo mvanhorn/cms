@@ -3,8 +3,10 @@
 declare(strict_types=1);
 
 use CraftCms\Cms\Edition;
+use CraftCms\Cms\Support\Facades\Sites;
 use CraftCms\Cms\SystemMessage\Events\SystemMessagesResolving;
 use CraftCms\Cms\SystemMessage\Models\SystemMessage;
+use CraftCms\Cms\SystemMessage\SystemMessageRegistry;
 use CraftCms\Cms\SystemMessage\SystemMessages;
 use Illuminate\Support\Facades\Event;
 
@@ -14,31 +16,52 @@ beforeEach(function () {
     $this->systemMessages = app(SystemMessages::class);
 });
 
-it('retrieves all the default system messages', function () {
-    $messages = $this->systemMessages->getAllDefaultMessages();
+it('resolves registered messages in the site locale before applying the cached compatibility event', function () {
+    $localeBeforeTest = app()->getLocale();
+    $unsupportedLocale = 'zz-ZZ';
+    app()->setLocale($unsupportedLocale);
 
-    expect($messages->has('account_activation'))->toBeTrue();
-    expect($this->systemMessages->getDefaultMessage('account_activation'))->not()->toBeNull();
-    expect($messages->has('verify_new_email'))->toBeTrue();
-    expect($this->systemMessages->getDefaultMessage('verify_new_email'))->not()->toBeNull();
-    expect($messages->has('forgot_password'))->toBeTrue();
-    expect($this->systemMessages->getDefaultMessage('forgot_password'))->not()->toBeNull();
-    expect($messages->has('test_email'))->toBeTrue();
-    expect($this->systemMessages->getDefaultMessage('test_email'))->not()->toBeNull();
-});
+    $resolvedLocale = null;
+    app(SystemMessageRegistry::class)->register('modern', function () use (&$resolvedLocale) {
+        $resolvedLocale = app()->getLocale();
 
-it('can add additional messages through an event', function () {
-    Event::listen(SystemMessagesResolving::class, function (SystemMessagesResolving $event) {
-        $event->messages->push(new SystemMessage([
-            'key' => 'foo',
-            'heading' => 'A test system message',
-            'subject' => 'A test system message',
-            'body' => 'A test system message',
-        ]));
+        return new SystemMessage([
+            'key' => 'modern',
+            'heading' => 'Modern message',
+            'subject' => 'Modern message',
+            'body' => 'Modern message',
+        ]);
     });
 
-    expect($this->systemMessages->getAllDefaultMessages()->has('foo'))->toBeTrue();
-    expect($this->systemMessages->getDefaultMessage('foo'))->not()->toBeNull();
+    $eventCalls = 0;
+    $registeredMessageWasVisible = false;
+
+    Event::listen(SystemMessagesResolving::class, function (SystemMessagesResolving $event) use (&$eventCalls, &$registeredMessageWasVisible) {
+        $eventCalls++;
+        $registeredMessageWasVisible = $event->messages->contains('key', 'modern');
+        $event->messages = collect([new SystemMessage([
+            'key' => 'event',
+            'heading' => 'Event message',
+            'subject' => 'Event message',
+            'body' => 'Event message',
+        ])]);
+    });
+
+    $first = $this->systemMessages->getAllDefaultMessages();
+
+    expect($first->keys()->all())->toBe(['event'])
+        ->and($this->systemMessages->getAllDefaultMessages())->toBe($first)
+        ->and($eventCalls)->toBe(1)
+        ->and($registeredMessageWasVisible)->toBeTrue()
+        ->and($resolvedLocale)->toBe(Sites::getPrimarySite()->getLanguage())
+        ->and(app()->getLocale())->toBe($unsupportedLocale);
+
+    Event::forget(SystemMessagesResolving::class);
+    app()->forgetInstance(SystemMessages::class);
+
+    expect(app(SystemMessages::class)->getAllDefaultMessages())->toHaveKey('modern');
+
+    app()->setLocale($localeBeforeTest);
 });
 
 it('can get messages including overrides', function () {

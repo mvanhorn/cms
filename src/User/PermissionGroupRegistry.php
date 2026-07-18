@@ -22,6 +22,14 @@ class PermissionGroupRegistry
         }
     }
 
+    public function remove(string ...$handles): void
+    {
+        $this->groups = array_values(array_filter(
+            $this->groups,
+            fn (PermissionGroup $group) => ! in_array($group->handle, $handles, true),
+        ));
+    }
+
     /** @return Collection<int, PermissionGroup> */
     public function all(): Collection
     {
