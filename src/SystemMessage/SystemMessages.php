@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace CraftCms\Cms\SystemMessage;
 
 use CraftCms\Cms\Edition;
-use CraftCms\Cms\Support\Facades\I18N;
 use CraftCms\Cms\Support\Facades\Sites;
-use CraftCms\Cms\SystemMessage\Events\SystemMessagesResolving;
 use CraftCms\Cms\SystemMessage\Mailables\SystemMessageMailable;
 use CraftCms\Cms\SystemMessage\Models\SystemMessage;
 use CraftCms\Cms\User\Elements\User;
@@ -40,32 +38,7 @@ class SystemMessages
             return $this->defaultMessages;
         }
 
-        // If the current language isn't one of the site's languages, switch to the primary site's language
-        $language = app()->getLocale();
-        if (I18N::getSiteLocaleIds()->doesntContain($language)) {
-            app()->setLocale(Sites::getPrimarySite()->getLanguage());
-        }
-
-        $messages = $this->messageRegistry->resolve();
-
-        event($event = new SystemMessagesResolving($messages));
-
-        // Sort them all by key
-        $messages = $event->messages
-            ->keyBy('key')
-            ->sortBy('key');
-
-        // Make sure they're SystemMessage objects
-        foreach ($messages as $key => $message) {
-            if (is_array($message)) {
-                $messages[$key] = new SystemMessage($message);
-            }
-        }
-
-        // Put the original language back
-        app()->setLocale($language);
-
-        return $this->defaultMessages = $messages;
+        return $this->defaultMessages = $this->messageRegistry->resolve();
     }
 
     /**

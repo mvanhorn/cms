@@ -94,12 +94,14 @@ it('applies directive event changes to the cached schema without mutating the re
         $event->directives = array_values(array_diff($event->directives, [MockDirective::class]));
     });
 
+    expect($registry->forSchema(new GqlSchema))->not()->toContain(MockDirective::class);
+
     $gql = app(Gql::class);
     $schema = $gql->getSchemaDef(new GqlSchema);
 
     expect($schema->getDirective(MockDirective::name()))->toBeNull()
         ->and($gql->getSchemaDef())->toBe($schema)
-        ->and($eventCalls)->toBe(1)
+        ->and($eventCalls)->toBe(2)
         ->and($registeredDirectiveWasVisible)->toBeTrue();
 
     Event::forget(GqlDirectivesResolving::class);
@@ -112,7 +114,9 @@ it('applies directive event changes to the cached schema without mutating the re
     expect($schema->getDirective(MockDirective::name()))->not->toBeNull()
         ->and($schema->getDirective('parseRefs'))->not->toBeNull()
         ->and($schema->getDirective('transform'))->not->toBeNull()
-        ->and($registry->all())->toContain(MockDirective::class);
+        ->and($registry->forSchema(new GqlSchema([
+            'scope' => ['directive:parseRefs', 'directive:transform'],
+        ])))->toContain(MockDirective::class);
 });
 
 it('dispatches type registration events', function () {

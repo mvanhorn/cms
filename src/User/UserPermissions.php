@@ -107,7 +107,7 @@ class UserPermissions
         $this->entryPermissions($this->allPermissions);
         $this->volumePermissions($this->allPermissions);
         $this->utilityPermissions($this->allPermissions);
-        $this->allPermissions = $this->allPermissions->concat($this->permissionGroupRegistry->all());
+        $this->allPermissions = $this->allPermissions->concat($this->permissionGroupRegistry->registered());
 
         event($event = new UserPermissionsResolving($this->allPermissions));
 

@@ -36,7 +36,8 @@ it('can register additional widgets', function () {
         $event->types[] = MyWidget::class;
     });
 
-    expect($this->dashboard->getAllWidgetTypes())->toContain(MyWidget::class);
+    expect(app(WidgetTypeRegistry::class)->all())->toContain(MyWidget::class)
+        ->and($this->dashboard->getAllWidgetTypes())->toContain(MyWidget::class);
 });
 
 it('can register additional widgets through the registry', function () {

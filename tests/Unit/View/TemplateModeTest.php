@@ -145,6 +145,9 @@ it('applies resolving events to registered template roots without mutating the r
 
     Once::flush();
 
-    expect(TemplateMode::Cp->templateRoots())->toBe(['legacy' => ['/legacy']])
-        ->and($registry->all(TemplateMode::Cp))->toBe(['modern' => ['/modern']]);
+    expect(TemplateMode::Cp->templateRoots())->toBe(['legacy' => ['/legacy']]);
+
+    Event::forget(CpTemplateRootsResolving::class);
+
+    expect($registry->all(TemplateMode::Cp))->toBe(['modern' => ['/modern']]);
 });

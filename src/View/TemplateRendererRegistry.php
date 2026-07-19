@@ -8,7 +8,9 @@ use CraftCms\Cms\Blade\BladeRenderer;
 use CraftCms\Cms\Component\TypeRegistry;
 use CraftCms\Cms\Twig\TwigRenderer;
 use CraftCms\Cms\View\Contracts\TemplateRendererInterface;
+use CraftCms\Cms\View\Events\TemplateRenderersResolving;
 use Illuminate\Container\Attributes\Singleton;
+use Illuminate\Support\Collection;
 
 /** @extends TypeRegistry<TemplateRendererInterface> */
 #[Singleton]
@@ -20,5 +22,13 @@ class TemplateRendererRegistry extends TypeRegistry
             TwigRenderer::class,
             BladeRenderer::class,
         ]);
+    }
+
+    #[\Override]
+    protected function resolve(Collection $types): Collection
+    {
+        event($event = new TemplateRenderersResolving($types->all()));
+
+        return collect($event->renderers);
     }
 }

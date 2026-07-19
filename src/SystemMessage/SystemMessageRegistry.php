@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace CraftCms\Cms\SystemMessage;
 
 use Closure;
+use CraftCms\Cms\Support\Facades\I18N;
+use CraftCms\Cms\Support\Facades\Sites;
+use CraftCms\Cms\SystemMessage\Events\SystemMessagesResolving;
 use CraftCms\Cms\SystemMessage\Models\SystemMessage;
 use Illuminate\Container\Attributes\Singleton;
 use Illuminate\Contracts\Container\Container;
@@ -18,6 +21,9 @@ class SystemMessageRegistry
 {
     /** @var array<string, Closure> */
     private array $messages = [];
+
+    /** @var Collection<int, SystemMessage>|null */
+    private ?Collection $resolvingMessages = null;
 
     public function __construct(
         private readonly Container $container,
@@ -54,21 +60,45 @@ class SystemMessageRegistry
     /** @return Collection<int, SystemMessage> */
     public function resolve(): Collection
     {
-        return collect($this->messages)
-            ->map(function (Closure $resolve, string $key): SystemMessage {
-                $message = $this->container->call($resolve);
+        if ($this->resolvingMessages !== null) {
+            return $this->resolvingMessages->map(fn (SystemMessage $message) => clone $message);
+        }
 
-                if (! $message instanceof SystemMessage) {
-                    throw new InvalidArgumentException(sprintf('System message factory [%s] must return [%s].', $key, SystemMessage::class));
-                }
+        $language = app()->getLocale();
 
-                if ($message->key !== $key) {
-                    throw new InvalidArgumentException(sprintf('System message factory [%s] returned message key [%s].', $key, $message->key));
-                }
+        if (I18N::getSiteLocaleIds()->doesntContain($language)) {
+            app()->setLocale(Sites::getPrimarySite()->getLanguage());
+        }
 
-                return $message;
-            })
-            ->values();
+        try {
+            $messages = collect($this->messages)
+                ->map(function (Closure $resolve, string $key): SystemMessage {
+                    $message = $this->container->call($resolve);
+
+                    if (! $message instanceof SystemMessage) {
+                        throw new InvalidArgumentException(sprintf('System message factory [%s] must return [%s].', $key, SystemMessage::class));
+                    }
+
+                    if ($message->key !== $key) {
+                        throw new InvalidArgumentException(sprintf('System message factory [%s] returned message key [%s].', $key, $message->key));
+                    }
+
+                    return $message;
+                })
+                ->values();
+
+            $this->resolvingMessages = $messages;
+
+            event($event = new SystemMessagesResolving($messages));
+
+            return $event->messages
+                ->map(fn (SystemMessage|array $message) => is_array($message) ? new SystemMessage($message) : $message)
+                ->keyBy('key')
+                ->sortKeys();
+        } finally {
+            $this->resolvingMessages = null;
+            app()->setLocale($language);
+        }
     }
 
     private function validateKey(string $key): void

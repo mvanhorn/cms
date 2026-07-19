@@ -23,14 +23,15 @@ it('applies compatibility-event changes without mutating registered handlers', f
         $event->handlers['initial'] = new ReplaceArgumentHandler;
     });
 
-    expect(new ArgumentManager()->prepareArguments([
-        'initial' => 5,
-        'multiplier' => 2,
-    ]))->toBe([
-        'initial' => 5,
-        'multiplier' => 2,
-        'result' => 99,
-    ])->and($registeredHandlerWasVisible)->toBeTrue();
+    expect($registry->all()->get('initial'))->toBeInstanceOf(ReplaceArgumentHandler::class)
+        ->and(new ArgumentManager()->prepareArguments([
+            'initial' => 5,
+            'multiplier' => 2,
+        ]))->toBe([
+            'initial' => 5,
+            'multiplier' => 2,
+            'result' => 99,
+        ])->and($registeredHandlerWasVisible)->toBeTrue();
 
     Event::forget(GqlArgumentHandlersResolving::class);
 

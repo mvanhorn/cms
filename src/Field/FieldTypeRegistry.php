@@ -6,7 +6,9 @@ namespace CraftCms\Cms\Field;
 
 use CraftCms\Cms\Component\TypeRegistry;
 use CraftCms\Cms\Field\Contracts\FieldInterface;
+use CraftCms\Cms\Field\Events\FieldTypesResolving;
 use Illuminate\Container\Attributes\Singleton;
+use Illuminate\Support\Collection;
 
 /** @extends TypeRegistry<FieldInterface> */
 #[Singleton]
@@ -42,5 +44,13 @@ class FieldTypeRegistry extends TypeRegistry
             Time::class,
             Users::class,
         ]);
+    }
+
+    #[\Override]
+    protected function resolve(Collection $types): Collection
+    {
+        event($event = new FieldTypesResolving($types));
+
+        return $event->types;
     }
 }

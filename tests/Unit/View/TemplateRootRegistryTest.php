@@ -2,8 +2,11 @@
 
 declare(strict_types=1);
 
+use CraftCms\Cms\View\Events\CpTemplateRootsResolving;
 use CraftCms\Cms\View\TemplateMode;
 use CraftCms\Cms\View\TemplateRootRegistry;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Once;
 
 it('keeps ordered template roots separate by mode', function () {
     $registry = app(TemplateRootRegistry::class);
@@ -35,4 +38,31 @@ it('removes namespaces within one template mode', function () {
 
     expect($registry->all(TemplateMode::Cp))->toBe(['plugin' => ['/first']])
         ->and($registry->all(TemplateMode::Site))->toBe(['plugin' => ['/site']]);
+});
+
+it('resolves event changes through both the registry and template mode', function () {
+    $registry = app(TemplateRootRegistry::class);
+    $registry->register(TemplateMode::Cp, 'registered', '/registered');
+    $calls = 0;
+    $rootsSeenDuringResolution = [];
+
+    Event::listen(CpTemplateRootsResolving::class, function (CpTemplateRootsResolving $event) use ($registry, &$calls, &$rootsSeenDuringResolution) {
+        $calls++;
+        expect($event->roots)->toHaveKey('registered');
+        $rootsSeenDuringResolution = $registry->all(TemplateMode::Cp);
+
+        $event->roots = ['/Event/' => '/event'];
+    });
+
+    Once::flush();
+
+    expect($registry->all(TemplateMode::Cp))->toBe(['event' => ['/event']])
+        ->and(TemplateMode::Cp->templateRoots())->toBe(['event' => ['/event']])
+        ->and($rootsSeenDuringResolution)->toBe(['registered' => ['/registered']])
+        ->and($calls)->toBe(2);
+
+    Event::forget(CpTemplateRootsResolving::class);
+    Once::flush();
+
+    expect($registry->all(TemplateMode::Cp))->toBe(['registered' => ['/registered']]);
 });

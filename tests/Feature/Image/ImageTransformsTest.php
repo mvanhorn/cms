@@ -347,7 +347,8 @@ describe('deleteTransform', function () {
 
 describe('getAllImageTransformers', function () {
     it('combines registry types with per-read event changes', function () {
-        app(ImageTransformerRegistry::class)->register(RegisteredImageTransformer::class);
+        $registry = app(ImageTransformerRegistry::class);
+        $registry->register(RegisteredImageTransformer::class);
 
         $calls = 0;
 
@@ -357,7 +358,7 @@ describe('getAllImageTransformers', function () {
             $event->types = [EventImageTransformer::class, RegisteredImageTransformer::class];
         });
 
-        expect($this->service->getAllImageTransformers())
+        expect($registry->all()->all())
             ->toBe([EventImageTransformer::class, RegisteredImageTransformer::class])
             ->and($this->service->getAllImageTransformers())
             ->toBe([EventImageTransformer::class, RegisteredImageTransformer::class])
@@ -365,7 +366,7 @@ describe('getAllImageTransformers', function () {
 
         Event::forget(ImageTransformersResolving::class);
 
-        expect($this->service->getAllImageTransformers())
+        expect($registry->all())
             ->toContain(ImageTransformer::class, RegisteredImageTransformer::class)
             ->not()->toContain(EventImageTransformer::class);
     });

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace CraftCms\Cms\Gql;
 
 use CraftCms\Cms\Gql\Contracts\ArgumentHandlerInterface;
+use CraftCms\Cms\Gql\Events\GqlArgumentHandlersResolving;
 use CraftCms\Cms\Gql\Handlers\RelatedAssets;
 use CraftCms\Cms\Gql\Handlers\RelatedEntries;
 use CraftCms\Cms\Gql\Handlers\RelatedUsers;
@@ -19,6 +20,9 @@ class GqlArgumentHandlerRegistry
 {
     /** @var array<string, class-string<ArgumentHandlerInterface>> */
     private array $handlers = [];
+
+    /** @var array<string, class-string<ArgumentHandlerInterface>|ArgumentHandlerInterface>|null */
+    private ?array $resolvingHandlers = null;
 
     public function __construct()
     {
@@ -49,10 +53,22 @@ class GqlArgumentHandlerRegistry
         }
     }
 
-    /** @return Collection<string, class-string<ArgumentHandlerInterface>> */
+    /** @return Collection<string, class-string<ArgumentHandlerInterface>|ArgumentHandlerInterface> */
     public function all(): Collection
     {
-        return new Collection($this->handlers);
+        if ($this->resolvingHandlers !== null) {
+            return new Collection($this->resolvingHandlers);
+        }
+
+        $this->resolvingHandlers = $this->handlers;
+
+        try {
+            event($event = new GqlArgumentHandlersResolving($this->handlers));
+
+            return new Collection($event->handlers);
+        } finally {
+            $this->resolvingHandlers = null;
+        }
     }
 
     private function validateName(string $argumentName): void

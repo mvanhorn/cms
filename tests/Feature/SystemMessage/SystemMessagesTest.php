@@ -47,11 +47,13 @@ it('resolves registered messages in the site locale before applying the cached c
         ])]);
     });
 
+    $registryMessages = app(SystemMessageRegistry::class)->resolve();
     $first = $this->systemMessages->getAllDefaultMessages();
 
-    expect($first->keys()->all())->toBe(['event'])
+    expect($registryMessages->keys()->all())->toBe(['event'])
+        ->and($first->keys()->all())->toBe(['event'])
         ->and($this->systemMessages->getAllDefaultMessages())->toBe($first)
-        ->and($eventCalls)->toBe(1)
+        ->and($eventCalls)->toBe(2)
         ->and($registeredMessageWasVisible)->toBeTrue()
         ->and($resolvedLocale)->toBe(Sites::getPrimarySite()->getLanguage())
         ->and(app()->getLocale())->toBe($unsupportedLocale);

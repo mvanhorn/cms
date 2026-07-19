@@ -31,7 +31,6 @@ use CraftCms\Cms\Field\Events\FieldLayoutSaving;
 use CraftCms\Cms\Field\Events\FieldSaveApplying;
 use CraftCms\Cms\Field\Events\FieldSaved;
 use CraftCms\Cms\Field\Events\FieldSaving;
-use CraftCms\Cms\Field\Events\FieldTypesResolving;
 use CraftCms\Cms\Field\Events\NestedEntryFieldTypesResolving;
 use CraftCms\Cms\Field\Matrix as MatrixField;
 use CraftCms\Cms\FieldLayout\FieldLayout;
@@ -218,9 +217,7 @@ class Fields
      */
     public function getAllFieldTypes(): Collection
     {
-        event($event = new FieldTypesResolving($this->fieldTypeRegistry->all()));
-
-        return $event->types;
+        return $this->fieldTypeRegistry->all();
     }
 
     /**

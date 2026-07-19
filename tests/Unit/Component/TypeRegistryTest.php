@@ -28,6 +28,7 @@ use CraftCms\Cms\Field\Date;
 use CraftCms\Cms\Field\Dropdown;
 use CraftCms\Cms\Field\Email;
 use CraftCms\Cms\Field\Entries;
+use CraftCms\Cms\Field\Events\FieldTypesResolving;
 use CraftCms\Cms\Field\Field;
 use CraftCms\Cms\Field\FieldTypeRegistry;
 use CraftCms\Cms\Field\Icon;
@@ -68,6 +69,7 @@ use CraftCms\Cms\Gql\GqlDirectiveRegistry;
 use CraftCms\Cms\Image\Contracts\ImageTransformerInterface;
 use CraftCms\Cms\Image\ImageTransformer;
 use CraftCms\Cms\Image\ImageTransformerRegistry;
+use CraftCms\Cms\Support\Facades\Volumes;
 use CraftCms\Cms\Twig\TwigRenderer;
 use CraftCms\Cms\User\Elements\User;
 use CraftCms\Cms\Utility\Utilities\AssetIndexes;
@@ -90,6 +92,11 @@ use CraftCms\Cms\View\Contracts\CacheCollectorInterface;
 use CraftCms\Cms\View\Contracts\TemplateRendererInterface;
 use CraftCms\Cms\View\TemplateCacheCollectorRegistry;
 use CraftCms\Cms\View\TemplateRendererRegistry;
+use Illuminate\Support\Facades\Event;
+
+beforeEach(function () {
+    Volumes::shouldReceive('getAllVolumes')->andReturn(collect([new stdClass]));
+});
 
 it('contains its built-in types in order', function (string $registry, array $expected) {
     expect(app($registry)->all()->all())->toBe($expected);
@@ -186,11 +193,11 @@ it('contains its built-in types in order', function (string $registry, array $ex
 
 it('registers types once in first-registration order', function (string $registry, string $first, string $second) {
     $registry = app($registry);
-    $initialTypes = $registry->all()->all();
 
     $registry->register($first, $second, $first);
 
-    expect($registry->all()->all())->toBe([...$initialTypes, $first, $second]);
+    expect($registry->all()->intersect([$first, $second])->values()->all())
+        ->toBe([$first, $second]);
 })->with([
     'fields' => [FieldTypeRegistry::class, RegistryFieldType::class, AnotherRegistryFieldType::class],
     'elements' => [ElementTypeRegistry::class, RegistryElementType::class, AnotherRegistryElementType::class],
@@ -206,17 +213,18 @@ it('registers types once in first-registration order', function (string $registr
 
 it('removes registered types idempotently', function (string $registry, string $first, string $second) {
     $registry = app($registry);
-    $initialTypes = $registry->all()->all();
+    $initialTypes = $registry->all();
 
     $registry->register($first, $second);
     $registry->remove($first);
 
-    expect($registry->all()->all())->toBe([...$initialTypes, $second]);
+    expect($registry->all())->not()->toContain($first)
+        ->and($registry->all())->toContain($second);
 
     $registry->remove($second, $first);
     $registry->remove($second);
 
-    expect($registry->all()->all())->toBe($initialTypes);
+    expect($registry->all()->all())->toBe($initialTypes->all());
 })->with([
     'fields' => [FieldTypeRegistry::class, RegistryFieldType::class, AnotherRegistryFieldType::class],
     'elements' => [ElementTypeRegistry::class, RegistryElementType::class, AnotherRegistryElementType::class],
@@ -257,6 +265,14 @@ it('rejects types that do not satisfy the registry contract', function (string $
     'gql directives' => GqlDirectiveRegistry::class,
 ]);
 
+it('does not partially register a rejected batch', function () {
+    $registry = app(FieldTypeRegistry::class);
+
+    expect(fn () => $registry->register(RegistryFieldType::class, stdClass::class))
+        ->toThrow(InvalidArgumentException::class)
+        ->and($registry->all())->not()->toContain(RegistryFieldType::class);
+});
+
 it('ignores removal types that do not satisfy the registry contract', function () {
     $registry = app(FieldTypeRegistry::class);
     $types = $registry->all()->all();
@@ -285,6 +301,23 @@ it('returns snapshots that cannot mutate stored types', function (string $regist
     'template cache collectors' => [TemplateCacheCollectorRegistry::class, RegistryTemplateCacheCollector::class],
     'gql directives' => [GqlDirectiveRegistry::class, RegistryGqlDirective::class],
 ]);
+
+it('allows resolving listeners to inspect the current registry snapshot without redispatching', function () {
+    $registry = app(FieldTypeRegistry::class);
+    $registry->register(RegistryFieldType::class);
+
+    $calls = 0;
+    $typesSeenDuringResolution = collect();
+
+    Event::listen(FieldTypesResolving::class, function () use ($registry, &$calls, &$typesSeenDuringResolution) {
+        $calls++;
+        $typesSeenDuringResolution = $registry->all();
+    });
+
+    expect($registry->all())->toContain(RegistryFieldType::class)
+        ->and($typesSeenDuringResolution)->toContain(RegistryFieldType::class)
+        ->and($calls)->toBe(1);
+});
 
 it('does not instantiate registered types', function (string $registryClass, string $type) {
     $type::$instances = 0;
@@ -342,7 +375,14 @@ class RegistryUtilityType extends Utility
     }
 }
 
-abstract class AnotherRegistryUtilityType extends Utility {}
+class AnotherRegistryUtilityType extends RegistryUtilityType
+{
+    #[Override]
+    public static function id(): string
+    {
+        return 'another-registry-utility';
+    }
+}
 
 abstract class RegistryFilesystemType extends Local implements FsInterface {}
 

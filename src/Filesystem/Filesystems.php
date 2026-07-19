@@ -8,7 +8,6 @@ use CraftCms\Cms\Component\ComponentHelper;
 use CraftCms\Cms\Component\Exceptions\MissingComponentException;
 use CraftCms\Cms\Filesystem\Contracts\FsInterface;
 use CraftCms\Cms\Filesystem\Events\FilesystemRenamed;
-use CraftCms\Cms\Filesystem\Events\FilesystemTypesResolving;
 use CraftCms\Cms\Filesystem\Exceptions\FilesystemException;
 use CraftCms\Cms\Filesystem\Exceptions\InvalidSubpathException;
 use CraftCms\Cms\Filesystem\Filesystems\DiskFilesystem;
@@ -78,11 +77,7 @@ class Filesystems
      */
     public function getAllFilesystemTypes(): Collection
     {
-        $event = new FilesystemTypesResolving($this->filesystemTypeRegistry->all());
-
-        event($event);
-
-        return $event->types->values();
+        return $this->filesystemTypeRegistry->all();
     }
 
     /**

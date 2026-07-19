@@ -17,7 +17,7 @@ afterEach(function () {
     resetResolvedLinkTypes();
 });
 
-it('resolves registered link types through the compatibility event once without changing the registry', function () {
+it('resolves link types through the registry while preserving Link caching', function () {
     $registry = app(LinkTypeRegistry::class);
     $registry->register(RegistryLink::class);
 
@@ -30,19 +30,21 @@ it('resolves registered link types through the compatibility event once without 
         $event->types = [RegistryLink::class, Email::class];
     });
 
+    $registryTypes = $registry->all();
     $first = Link::types();
     $second = Link::types();
 
-    expect(array_keys($first))->toBe(['registry', 'email', 'url'])
+    expect($registryTypes->all())->toBe([RegistryLink::class, Email::class, Url::class])
+        ->and(array_keys($first))->toBe(['registry', 'email', 'url'])
         ->and($second)->toBe($first)
-        ->and($eventCalls)->toBe(1)
-        ->and($registeredTypeWasVisible)->toBeTrue()
-        ->and($registry->all())->toContain(RegistryLink::class, Url::class);
+        ->and($eventCalls)->toBe(2)
+        ->and($registeredTypeWasVisible)->toBeTrue();
 
     Event::forget(LinkTypesResolving::class);
     resetResolvedLinkTypes();
 
-    expect(Link::types())->toHaveKey('registry', RegistryLink::class)
+    expect($registry->all())->toContain(RegistryLink::class, Url::class)
+        ->and(Link::types())->toHaveKey('registry', RegistryLink::class)
         ->toHaveKey('url', Url::class);
 });
 

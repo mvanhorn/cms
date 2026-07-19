@@ -31,7 +31,8 @@ it('is a singleton and is available via the facade', function () {
 });
 
 it('combines registry types with per-read event changes', function () {
-    app(FilesystemTypeRegistry::class)->register(Temp::class);
+    $registry = app(FilesystemTypeRegistry::class);
+    $registry->register(Temp::class);
 
     $calls = 0;
 
@@ -41,7 +42,7 @@ it('combines registry types with per-read event changes', function () {
         $event->types = Collection::make([Temp::class, DiskFilesystem::class]);
     });
 
-    expect($this->service->getAllFilesystemTypes()->all())
+    expect($registry->all()->all())
         ->toBe([Temp::class, DiskFilesystem::class])
         ->and($this->service->getAllFilesystemTypes()->all())
         ->toBe([Temp::class, DiskFilesystem::class])
@@ -49,7 +50,7 @@ it('combines registry types with per-read event changes', function () {
 
     Event::forget(FilesystemTypesResolving::class);
 
-    expect($this->service->getAllFilesystemTypes())
+    expect($registry->all())
         ->toContain(Local::class, Temp::class)
         ->not()->toContain(DiskFilesystem::class);
 });

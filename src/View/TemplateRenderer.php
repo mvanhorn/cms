@@ -6,7 +6,6 @@ namespace CraftCms\Cms\View;
 
 use CraftCms\Cms\Twig\Exceptions\TemplateLoaderException;
 use CraftCms\Cms\View\Contracts\TemplateRendererInterface;
-use CraftCms\Cms\View\Events\TemplateRenderersResolving;
 use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Collection;
 
@@ -28,13 +27,7 @@ class TemplateRenderer
      */
     private function renderers(): Collection
     {
-        if (isset($this->renderers)) {
-            return $this->renderers;
-        }
-
-        event($event = new TemplateRenderersResolving($this->templateRendererRegistry->all()->all()));
-
-        return $this->renderers = collect($event->renderers)
+        return $this->renderers ?? $this->renderers = $this->templateRendererRegistry->all()
             ->map(fn (string $renderer) => app($renderer));
     }
 

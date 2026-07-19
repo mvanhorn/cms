@@ -18,7 +18,6 @@ use CraftCms\Cms\Field\Contracts\InlineEditableFieldInterface;
 use CraftCms\Cms\Field\Contracts\MergeableFieldInterface;
 use CraftCms\Cms\Field\Contracts\TracksReferencesFieldInterface;
 use CraftCms\Cms\Field\Data\LinkData;
-use CraftCms\Cms\Field\Events\LinkTypesResolving;
 use CraftCms\Cms\Field\LinkTypes\BaseLinkType;
 use CraftCms\Cms\Field\LinkTypes\BaseTextLinkType;
 use CraftCms\Cms\Field\LinkTypes\Url as UrlType;
@@ -93,19 +92,7 @@ class Link extends Field implements CrossSiteCopyableFieldInterface, InlineEdita
     {
         if (! isset(self::$_types)) {
             /** @var class-string<BaseLinkType>[] $types */
-            $types = app(LinkTypeRegistry::class)
-                ->all()
-                ->reject(fn (string $type) => $type === UrlType::class)
-                ->all();
-
-            // Fire a registerLinkTypes event
-            event($event = new LinkTypesResolving($types));
-
-            $types = $event->types;
-
-            // URL *has* to be there
-            /** @var class-string<BaseLinkType>[] $types */
-            $types[] = UrlType::class;
+            $types = app(LinkTypeRegistry::class)->all()->all();
 
             self::$_types = array_combine(
                 array_map(fn (string $type) => $type::id(), $types),

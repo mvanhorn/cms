@@ -24,7 +24,7 @@ it('registers a permission group for the plugin permissions', function () {
 
     $plugin->bootHasPermissions();
 
-    $groups = app(PermissionGroupRegistry::class)->all();
+    $groups = app(PermissionGroupRegistry::class)->registered();
 
     expect($groups)->toHaveCount(1)
         ->and($groups->first()->heading)->toBe('Test Plugin')
@@ -39,7 +39,7 @@ it('does not register an empty permission group', function () {
 
     $plugin->bootHasPermissions();
 
-    expect(app(PermissionGroupRegistry::class)->all())->toBeEmpty();
+    expect(app(PermissionGroupRegistry::class)->registered())->toBeEmpty();
 });
 
 it('rejects invalid permission definitions', function () {

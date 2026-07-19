@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 use CraftCms\Cms\Gql\ArgumentManager;
 use CraftCms\Cms\Gql\Contracts\ArgumentHandlerInterface;
+use CraftCms\Cms\Gql\Events\GqlArgumentHandlersResolving;
 use CraftCms\Cms\Gql\GqlArgumentHandlerRegistry;
 use CraftCms\Cms\Gql\Handlers\RelatedAssets;
 use CraftCms\Cms\Gql\Handlers\RelatedEntries;
 use CraftCms\Cms\Gql\Handlers\RelatedUsers;
 use CraftCms\Cms\Gql\Handlers\Site;
 use CraftCms\Cms\Gql\Handlers\SiteId;
+use Illuminate\Support\Facades\Event;
 
 it('contains its built-in handlers in order', function () {
     expect(app(GqlArgumentHandlerRegistry::class)->all()->all())->toBe([
@@ -53,6 +55,21 @@ it('rejects invalid handler registrations', function (string $name, string $hand
 it('rejects invalid handler removals', function () {
     expect(fn () => app(GqlArgumentHandlerRegistry::class)->remove(''))
         ->toThrow(InvalidArgumentException::class);
+});
+
+it('allows resolving listeners to inspect handlers without redispatching', function () {
+    $registry = app(GqlArgumentHandlerRegistry::class);
+    $calls = 0;
+    $handlersSeenDuringResolution = collect();
+
+    Event::listen(GqlArgumentHandlersResolving::class, function () use ($registry, &$calls, &$handlersSeenDuringResolution) {
+        $calls++;
+        $handlersSeenDuringResolution = $registry->all();
+    });
+
+    expect($registry->all())->toHaveKey('site', Site::class)
+        ->and($handlersSeenDuringResolution)->toHaveKey('site', Site::class)
+        ->and($calls)->toBe(1);
 });
 
 class RegistryArgumentHandler implements ArgumentHandlerInterface

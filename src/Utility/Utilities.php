@@ -5,13 +5,7 @@ declare(strict_types=1);
 namespace CraftCms\Cms\Utility;
 
 use CraftCms\Cms\Config\GeneralConfig;
-use CraftCms\Cms\Edition;
-use CraftCms\Cms\Support\Facades\Volumes;
-use CraftCms\Cms\Utility\Events\UtilitiesResolving;
-use CraftCms\Cms\Utility\Utilities\AssetIndexes;
-use CraftCms\Cms\Utility\Utilities\DbBackup;
 use CraftCms\Cms\Utility\Utilities\ProjectConfig as ProjectConfigUtility;
-use CraftCms\Cms\Utility\Utilities\SystemMessages as SystemMessagesUtility;
 use Illuminate\Container\Attributes\Singleton;
 use Illuminate\Support\Collection;
 
@@ -32,22 +26,7 @@ readonly class Utilities
      */
     public function getAllUtilityTypes(): Collection
     {
-        $utilityTypes = $this->utilityTypeRegistry->all()
-            /** @var class-string<Utility> $class */
-            ->reject(fn (string $class) => match ($class) {
-                SystemMessagesUtility::class => ! Edition::isAtLeast(Edition::Pro),
-                AssetIndexes::class => Volumes::getAllVolumes()->isEmpty(),
-                DbBackup::class => $this->generalConfig->backupCommand === false,
-                default => false,
-            });
-
-        event($event = new UtilitiesResolving($utilityTypes));
-
-        $disabledUtilities = array_flip($this->generalConfig->disabledUtilities);
-
-        return $event->types
-            /** @var class-string<Utility> $class */
-            ->filter(fn (string $class) => ! isset($disabledUtilities[$class::id()]) && $class::isSelectable());
+        return $this->utilityTypeRegistry->all();
     }
 
     /**

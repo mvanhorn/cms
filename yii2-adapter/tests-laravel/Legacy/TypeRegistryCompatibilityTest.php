@@ -66,7 +66,7 @@ afterEach(function() {
     resetAdapterLinkTypes();
 });
 
-it('applies the legacy link type event to the cached registry catalog while preserving the URL type', function() {
+it('applies the legacy link type event through the registry and cached link catalog while preserving the URL type', function() {
     resetAdapterLinkTypes();
     app(LinkTypeRegistry::class)->register(AdapterRegistryLink::class);
 
@@ -79,14 +79,16 @@ it('applies the legacy link type event to the cached registry catalog while pres
         $event->types = [AdapterRegistryLink::class];
     });
 
+    $registryTypes = app(LinkTypeRegistry::class)->all();
     $types = LegacyLink::types();
 
-    expect($types)->toHaveKey('adapterRegistry', AdapterRegistryLink::class)
+    expect($registryTypes->all())->toBe([AdapterRegistryLink::class, Url::class])
+        ->and($types)->toHaveKey('adapterRegistry', AdapterRegistryLink::class)
         ->toHaveKey('url', Url::class)
         ->not()->toHaveKeys(['asset', 'email', 'entry', 'phone', 'sms'])
         ->and(array_search(AdapterRegistryLink::class, $types, true))->toBeLessThan(array_search(Url::class, $types, true))
         ->and(LegacyLink::types())->toBe($types)
-        ->and($eventCalls)->toBe(1)
+        ->and($eventCalls)->toBe(2)
         ->and($modernTypeWasVisible)->toBeTrue();
 
     YiiEvent::off(LegacyLink::class, LegacyLink::EVENT_REGISTER_LINK_TYPES);
@@ -124,7 +126,7 @@ it('applies legacy type registration events to a fresh modern registry snapshot'
     });
 
     $service = app($serviceClass);
-    $firstRead = $service->{$getter}();
+    $firstRead = $registry->all();
     $secondRead = $service->{$getter}();
     $firstTypes = $firstRead instanceof Collection ? $firstRead->all() : $firstRead;
     $secondTypes = $secondRead instanceof Collection ? $secondRead->all() : $secondRead;
@@ -142,7 +144,7 @@ it('applies legacy type registration events to a fresh modern registry snapshot'
 
     YiiEvent::off($legacyServiceClass, $legacyEvent);
 
-    $thirdRead = $service->{$getter}();
+    $thirdRead = $registry->all();
     $thirdTypes = $thirdRead instanceof Collection ? $thirdRead->all() : $thirdRead;
 
     expect($thirdTypes)->toContain($modernType, $removedType);
@@ -224,7 +226,7 @@ it('preserves the legacy utility handled behavior', function() {
         $laterListenerWasCalled = true;
     });
 
-    app(Utilities::class)->getAllUtilityTypes();
+    app(UtilityTypeRegistry::class)->all();
 
     expect($laterListenerWasCalled)->toBeFalse();
 });

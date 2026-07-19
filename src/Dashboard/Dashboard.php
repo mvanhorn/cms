@@ -9,7 +9,6 @@ use CraftCms\Cms\Dashboard\Events\WidgetDeleted;
 use CraftCms\Cms\Dashboard\Events\WidgetDeleting;
 use CraftCms\Cms\Dashboard\Events\WidgetSaved;
 use CraftCms\Cms\Dashboard\Events\WidgetSaving;
-use CraftCms\Cms\Dashboard\Events\WidgetTypesResolving;
 use CraftCms\Cms\Dashboard\Widgets\CraftSupport as CraftSupportWidget;
 use CraftCms\Cms\Dashboard\Widgets\Feed as FeedWidget;
 use CraftCms\Cms\Dashboard\Widgets\RecentEntries as RecentEntriesWidget;
@@ -44,9 +43,7 @@ readonly class Dashboard
      */
     public function getAllWidgetTypes(): Collection
     {
-        event($event = new WidgetTypesResolving($this->widgetTypeRegistry->all()));
-
-        return $event->types;
+        return $this->widgetTypeRegistry->all();
     }
 
     /**

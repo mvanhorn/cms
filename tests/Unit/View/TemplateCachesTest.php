@@ -69,7 +69,8 @@ beforeEach(function () {
 });
 
 it('runs registered collectors through a cached compatibility-event snapshot', function () {
-    app(TemplateCacheCollectorRegistry::class)->register(TestTemplateCacheCollector::class);
+    $registry = app(TemplateCacheCollectorRegistry::class);
+    $registry->register(TestTemplateCacheCollector::class);
 
     $eventCalls = 0;
     $registeredTypeWasVisible = false;
@@ -80,8 +81,11 @@ it('runs registered collectors through a cached compatibility-event snapshot', f
         $event->types = collect([EventTemplateCacheCollector::class]);
     });
 
-    $service = app(TemplateCaches::class);
+    expect($registry->all())
+        ->toContain(DependencyCollector::class, EventTemplateCacheCollector::class)
+        ->not()->toContain(TestTemplateCacheCollector::class);
 
+    $service = app(TemplateCaches::class);
     $service->startTemplateCache(global: true);
     $service->endTemplateCache('collector-cache', true, null, null, 'cached body');
     $service->getTemplateCache('collector-cache', true);
@@ -92,7 +96,7 @@ it('runs registered collectors through a cached compatibility-event snapshot', f
                 ($call[2] ?? null) === ['applied' => true],
         ))->toBeTrue()
         ->and(TestTemplateCacheCollector::$calls)->toBe([])
-        ->and($eventCalls)->toBe(1)
+        ->and($eventCalls)->toBe(2)
         ->and($registeredTypeWasVisible)->toBeTrue();
 
     Event::forget(TemplateCacheCollectorsResolving::class);

@@ -13,7 +13,6 @@ use CraftCms\Cms\Image\Contracts\EagerImageTransformerInterface;
 use CraftCms\Cms\Image\Contracts\ImageTransformerInterface;
 use CraftCms\Cms\Image\Data\ImageTransform;
 use CraftCms\Cms\Image\Events\AssetTransformsInvalidating;
-use CraftCms\Cms\Image\Events\ImageTransformersResolving;
 use CraftCms\Cms\Image\Events\TransformDeleted;
 use CraftCms\Cms\Image\Events\TransformDeleting;
 use CraftCms\Cms\Image\Events\TransformDeletionApplying;
@@ -307,9 +306,7 @@ class ImageTransforms
      */
     public function getAllImageTransformers(): array
     {
-        event($event = new ImageTransformersResolving(types: $this->imageTransformerRegistry->all()->all()));
-
-        return $event->types;
+        return $this->imageTransformerRegistry->all()->all();
     }
 
     /**

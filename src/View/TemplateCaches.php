@@ -8,10 +8,8 @@ use CraftCms\Cms\Cms;
 use CraftCms\Cms\Support\DateTimeHelper;
 use CraftCms\Cms\Support\Facades\Sites;
 use CraftCms\Cms\View\CacheCollectors\DependencyCollector;
-use CraftCms\Cms\View\CacheCollectors\ResourceCollector;
 use CraftCms\Cms\View\Contracts\CacheCollectorInterface;
 use CraftCms\Cms\View\Data\TemplateCacheContext;
-use CraftCms\Cms\View\Events\TemplateCacheCollectorsResolving;
 use CraftCms\DependencyAwareCache\Dependency\TagDependency;
 use CraftCms\DependencyAwareCache\Facades\DependencyCache;
 use Illuminate\Container\Attributes\Scoped;
@@ -144,20 +142,8 @@ class TemplateCaches
             return $this->collectors;
         }
 
-        $extensionTypes = $this->collectorRegistry
+        $this->collectors = $this->collectorRegistry
             ->all()
-            ->reject(fn (string $type) => in_array($type, [
-                DependencyCollector::class,
-                ResourceCollector::class,
-            ], true));
-
-        event($event = new TemplateCacheCollectorsResolving($extensionTypes));
-
-        $this->collectors = collect([
-            DependencyCollector::class,
-            ResourceCollector::class,
-        ])
-            ->concat($event->types)
             ->map(function (string $type): CacheCollectorInterface {
                 $collector = app($type);
 

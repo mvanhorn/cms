@@ -33,6 +33,18 @@ class PermissionGroupRegistry
     /** @return Collection<int, PermissionGroup> */
     public function all(): Collection
     {
+        return app(UserPermissions::class)
+            ->getAllPermissions()
+            ->map($this->copyGroup(...));
+    }
+
+    /**
+     * @internal
+     *
+     * @return Collection<int, PermissionGroup>
+     */
+    public function registered(): Collection
+    {
         return Collection::make($this->groups)->map($this->copyGroup(...));
     }
 

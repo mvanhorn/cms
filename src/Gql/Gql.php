@@ -22,10 +22,7 @@ use CraftCms\Cms\Gql\Contracts\SingularTypeInterface;
 use CraftCms\Cms\Gql\Data\GqlSchema;
 use CraftCms\Cms\Gql\Data\GqlToken;
 use CraftCms\Cms\Gql\Directives\Directive;
-use CraftCms\Cms\Gql\Directives\ParseRefs;
-use CraftCms\Cms\Gql\Directives\Transform;
 use CraftCms\Cms\Gql\Events\ExecutedGqlQuery;
-use CraftCms\Cms\Gql\Events\GqlDirectivesResolving;
 use CraftCms\Cms\Gql\Events\GqlMutationsResolving;
 use CraftCms\Cms\Gql\Events\GqlQueriesResolving;
 use CraftCms\Cms\Gql\Events\GqlQueryExecuting;
@@ -1113,20 +1110,10 @@ class Gql
      */
     private function _loadGqlDirectives(?GqlSchema $schema): array
     {
-        $scope = $schema === null ? [] : $schema->scope;
-
         /** @var class-string<Directive>[] $directiveClasses */
         $directiveClasses = $this->directiveRegistry
-            ->all()
-            ->reject(fn (string $directive) => match ($directive) {
-                ParseRefs::class => ! in_array('directive:parseRefs', $scope),
-                Transform::class => ! in_array('directive:transform', $scope),
-                default => false,
-            })
+            ->forSchema($schema)
             ->all();
-
-        event($event = new GqlDirectivesResolving(directives: $directiveClasses));
-        $directiveClasses = $event->directives;
 
         $directives = GqlDirective::builtInDirectives();
 

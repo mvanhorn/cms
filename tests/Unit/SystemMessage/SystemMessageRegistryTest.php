@@ -2,11 +2,19 @@
 
 declare(strict_types=1);
 
+use CraftCms\Cms\Support\Facades\I18N;
+use CraftCms\Cms\SystemMessage\Events\SystemMessagesResolving;
 use CraftCms\Cms\SystemMessage\Models\SystemMessage;
 use CraftCms\Cms\SystemMessage\SystemMessageRegistry;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\Facades\Event;
 
-it('resolves registered factories in key order and omits removed messages', function () {
+beforeEach(function () {
+    I18N::shouldReceive('getSiteLocaleIds')->andReturn(collect([app()->getLocale()]));
+    I18N::shouldReceive('translate')->andReturnUsing(fn (string $message) => $message);
+});
+
+it('resolves registered factories in message-key order and omits removed messages', function () {
     $calls = 0;
     $registry = app(SystemMessageRegistry::class);
 
@@ -27,10 +35,10 @@ it('resolves registered factories in key order and omits removed messages', func
 
     expect($second->pluck('key')->all())->toBe([
         'account_activation',
-        'verify_new_email',
-        'forgot_password',
-        'custom',
         'after_custom',
+        'custom',
+        'forgot_password',
+        'verify_new_email',
     ])->and($second->firstWhere('key', 'custom')->heading)->toBe('Updated')
         ->and($calls)->toBe(2);
 });
@@ -67,6 +75,24 @@ it('rejects invalid factory results when resolving', function (string $key, Clos
     'invalid result' => ['invalid', fn () => new stdClass],
     'mismatched key' => ['expected', fn () => systemMessage('actual')],
 ]);
+
+it('allows resolving listeners to inspect messages without redispatching', function () {
+    $registry = app(SystemMessageRegistry::class);
+    $registry->register('custom', fn () => systemMessage('custom'));
+
+    $calls = 0;
+    $messagesSeenDuringResolution = collect();
+
+    Event::listen(SystemMessagesResolving::class, function (SystemMessagesResolving $event) use ($registry, &$calls, &$messagesSeenDuringResolution) {
+        $calls++;
+        $messagesSeenDuringResolution = $registry->resolve();
+        $event->messages = collect([systemMessage('event')]);
+    });
+
+    expect($registry->resolve())->toHaveKey('event')
+        ->and($messagesSeenDuringResolution->contains('key', 'custom'))->toBeTrue()
+        ->and($calls)->toBe(1);
+});
 
 function systemMessage(string $key, string $heading = 'Heading'): SystemMessage
 {

@@ -156,10 +156,14 @@ it('applies resolving events once without mutating the registry', function () {
     $registry = app(TemplateRendererRegistry::class);
     $renderer = new TemplateRenderer($resolver, $registry);
 
-    expect($renderer->renderTemplate('example'))->toBe('rendered-template')
+    expect($registry->all())->toContain(TemplateRendererEventRenderer::class)
         ->and($renderer->renderTemplate('example'))->toBe('rendered-template')
-        ->and($calls)->toBe(1)
-        ->and($registry->all())->not()->toContain(TemplateRendererEventRenderer::class);
+        ->and($renderer->renderTemplate('example'))->toBe('rendered-template')
+        ->and($calls)->toBe(2);
+
+    Event::forget(TemplateRenderersResolving::class);
+
+    expect($registry->all())->not()->toContain(TemplateRendererEventRenderer::class);
 });
 
 class TemplateRendererEventRenderer extends TemplateRendererTestRenderer {}

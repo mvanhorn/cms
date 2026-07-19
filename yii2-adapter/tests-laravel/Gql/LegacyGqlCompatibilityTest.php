@@ -66,7 +66,8 @@ it('exposes registered directives to legacy replacement listeners without changi
     Event::on(LegacyGql::class, LegacyGql::EVENT_REGISTER_GQL_DIRECTIVES, $handler);
 
     try {
-        expect(app(Gql::class)->getSchemaDef()->getDirective(AdapterGqlDirective::name()))->toBeNull()
+        expect(app(GqlDirectiveRegistry::class)->forSchema(new GqlSchema()))->not()->toContain(AdapterGqlDirective::class)
+            ->and(app(Gql::class)->getSchemaDef()->getDirective(AdapterGqlDirective::name()))->toBeNull()
             ->and($registeredDirectiveWasVisible)->toBeTrue();
     } finally {
         Event::off(LegacyGql::class, LegacyGql::EVENT_REGISTER_GQL_DIRECTIVES, $handler);
@@ -89,7 +90,8 @@ it('exposes registered argument handlers to legacy replacement listeners without
     Event::on(LegacyArgumentManager::class, LegacyArgumentManager::EVENT_DEFINE_GQL_ARGUMENT_HANDLERS, $handler);
 
     try {
-        expect(new LegacyArgumentManager()->prepareArguments(['adapter' => true]))->toHaveKey('handledBy', 'legacy')
+        expect(app(GqlArgumentHandlerRegistry::class)->all()->get('adapter'))->toBeInstanceOf(LegacyReplacementArgumentHandler::class)
+            ->and(new LegacyArgumentManager()->prepareArguments(['adapter' => true]))->toHaveKey('handledBy', 'legacy')
             ->and($registeredHandlerWasVisible)->toBeTrue();
     } finally {
         Event::off(LegacyArgumentManager::class, LegacyArgumentManager::EVENT_DEFINE_GQL_ARGUMENT_HANDLERS, $handler);

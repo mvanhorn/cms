@@ -6,7 +6,6 @@ namespace CraftCms\Cms\Gql;
 
 use CraftCms\Cms\Component\Component;
 use CraftCms\Cms\Gql\Contracts\ArgumentHandlerInterface;
-use CraftCms\Cms\Gql\Events\GqlArgumentHandlersResolving;
 use CraftCms\Cms\Gql\Exceptions\GqlException;
 use CraftCms\Cms\Gql\Handlers\RelationArgumentHandler;
 use CraftCms\Cms\Support\Str;
@@ -25,9 +24,6 @@ class ArgumentManager extends Component
         parent::__construct($config);
 
         $this->_argumentHandlers = app(GqlArgumentHandlerRegistry::class)->all()->all();
-
-        event($event = new GqlArgumentHandlersResolving(handlers: $this->_argumentHandlers));
-        $this->_argumentHandlers = $event->handlers;
     }
 
     protected function createHandlers(): void

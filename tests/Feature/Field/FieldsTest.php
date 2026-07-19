@@ -66,19 +66,20 @@ it('can add extra field types through an injected registry', function () {
 
 it('applies field type event mutations to each read without persisting them', function () {
     $calls = 0;
+    $registry = app(FieldTypeRegistry::class);
 
     Event::listen(FieldTypesResolving::class, function (FieldTypesResolving $event) use (&$calls) {
         $calls++;
         $event->types = collect([EventReplacementField::class, PlainText::class]);
     });
 
-    expect($this->fields->getAllFieldTypes()->all())->toBe([EventReplacementField::class, PlainText::class])
+    expect($registry->all()->all())->toBe([EventReplacementField::class, PlainText::class])
         ->and($this->fields->getAllFieldTypes()->all())->toBe([EventReplacementField::class, PlainText::class])
         ->and($calls)->toBe(2);
 
     Event::forget(FieldTypesResolving::class);
 
-    expect($this->fields->getAllFieldTypes())
+    expect($registry->all())
         ->toContain(Color::class)
         ->not()->toContain(EventReplacementField::class);
 });

@@ -17,6 +17,9 @@ abstract class TypeRegistry
     /** @var array<class-string<T>, class-string<T>> */
     private array $types = [];
 
+    /** @var Collection<int, class-string<T>>|null */
+    private ?Collection $resolvingTypes = null;
+
     /**
      * @param  class-string<T>  $contract
      * @param  list<class-string<T>>  $types
@@ -37,7 +40,9 @@ abstract class TypeRegistry
     {
         foreach ($types as $type) {
             $this->validate($type);
+        }
 
+        foreach ($types as $type) {
             $this->types[$type] = $type;
         }
     }
@@ -61,7 +66,43 @@ abstract class TypeRegistry
      */
     public function all(): Collection
     {
+        return $this->resolveTypes($this->registeredTypes());
+    }
+
+    /**
+     * @return Collection<int, class-string<T>>
+     */
+    protected function registeredTypes(): Collection
+    {
         return new Collection(array_values($this->types));
+    }
+
+    /**
+     * @param  Collection<int, class-string<T>>  $types
+     * @return Collection<int, class-string<T>>
+     */
+    protected function resolve(Collection $types): Collection
+    {
+        return $types;
+    }
+
+    /**
+     * @param  Collection<int, class-string<T>>  $types
+     * @return Collection<int, class-string<T>>
+     */
+    protected function resolveTypes(Collection $types): Collection
+    {
+        if ($this->resolvingTypes !== null) {
+            return new Collection($this->resolvingTypes->all());
+        }
+
+        $this->resolvingTypes = $types;
+
+        try {
+            return new Collection($this->resolve($types)->all());
+        } finally {
+            $this->resolvingTypes = null;
+        }
     }
 
     /** @param class-string<T> $type */
