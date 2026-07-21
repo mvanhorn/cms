@@ -73,13 +73,13 @@ it('applies field type event mutations to each read without persisting them', fu
         $event->types = collect([EventReplacementField::class, PlainText::class]);
     });
 
-    expect($registry->all()->all())->toBe([EventReplacementField::class, PlainText::class])
+    expect($registry->types()->all())->toBe([EventReplacementField::class, PlainText::class])
         ->and($this->fields->getAllFieldTypes()->all())->toBe([EventReplacementField::class, PlainText::class])
         ->and($calls)->toBe(2);
 
     Event::forget(FieldTypesResolving::class);
 
-    expect($registry->all())
+    expect($registry->types())
         ->toContain(Color::class)
         ->not()->toContain(EventReplacementField::class);
 });

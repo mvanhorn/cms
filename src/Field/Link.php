@@ -92,7 +92,7 @@ class Link extends Field implements CrossSiteCopyableFieldInterface, InlineEdita
     {
         if (! isset(self::$_types)) {
             /** @var class-string<BaseLinkType>[] $types */
-            $types = app(LinkTypeRegistry::class)->all()->all();
+            $types = app(LinkTypeRegistry::class)->types()->all();
 
             self::$_types = array_combine(
                 array_map(fn (string $type) => $type::id(), $types),

@@ -114,7 +114,7 @@ class Elements
      */
     public function getAllElementTypes(): array
     {
-        return $this->elementTypeRegistry->all()->all();
+        return $this->elementTypeRegistry->types()->all();
     }
 
     /**

@@ -113,6 +113,6 @@ enum TemplateMode: string
 
     public function templateRoots(): array
     {
-        return once(fn () => app(TemplateRootRegistry::class)->all($this));
+        return once(fn () => app(TemplateRootRegistry::class)->roots($this));
     }
 }

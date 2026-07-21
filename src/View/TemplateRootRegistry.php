@@ -32,7 +32,7 @@ class TemplateRootRegistry
     }
 
     /** @return array<string, list<string>> */
-    public function all(TemplateMode $mode): array
+    public function roots(TemplateMode $mode): array
     {
         if (isset($this->resolvingRoots[$mode->value])) {
             return $this->normalize($this->resolvingRoots[$mode->value]);

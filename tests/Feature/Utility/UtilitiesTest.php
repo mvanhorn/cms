@@ -62,7 +62,7 @@ it('filters unavailable utilities before and after resolving events', function (
         $event->types->push(DummyUtility::class);
     });
 
-    $resolvedTypes = app(UtilityTypeRegistry::class)->all();
+    $resolvedTypes = app(UtilityTypeRegistry::class)->types();
 
     expect($typesSeenByEvent)
         ->not()->toContain(DbBackup::class)

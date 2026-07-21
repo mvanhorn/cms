@@ -143,7 +143,7 @@ class TemplateCaches
         }
 
         $this->collectors = $this->collectorRegistry
-            ->all()
+            ->types()
             ->map(function (string $type): CacheCollectorInterface {
                 $collector = app($type);
 

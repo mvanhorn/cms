@@ -55,7 +55,7 @@ test('returns event-contributed element types', function () {
         $event->types[] = TestRegisteredElementType::class;
     });
 
-    expect(app(ElementTypeRegistry::class)->all())->toContain(TestRegisteredElementType::class)
+    expect(app(ElementTypeRegistry::class)->types())->toContain(TestRegisteredElementType::class)
         ->and((app(Elements::class))->getAllElementTypes())->toContain(TestRegisteredElementType::class);
 });
 

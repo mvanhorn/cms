@@ -77,7 +77,7 @@ class Filesystems
      */
     public function getAllFilesystemTypes(): Collection
     {
-        return $this->filesystemTypeRegistry->all();
+        return $this->filesystemTypeRegistry->types();
     }
 
     /**

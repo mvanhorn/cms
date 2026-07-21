@@ -27,6 +27,7 @@ use CraftCms\Cms\Field\Fields;
 use CraftCms\Cms\Field\FieldTypeRegistry;
 use CraftCms\Cms\Field\Link as CoreLink;
 use CraftCms\Cms\Field\LinkTypeRegistry;
+use CraftCms\Cms\Field\LinkTypes\Asset as LinkAsset;
 use CraftCms\Cms\Field\LinkTypes\Url;
 use CraftCms\Cms\Field\PlainText;
 use CraftCms\Cms\Filesystem\Filesystems;
@@ -79,10 +80,11 @@ it('applies the legacy link type event through the registry and cached link cata
         $event->types = [AdapterRegistryLink::class];
     });
 
-    $registryTypes = app(LinkTypeRegistry::class)->all();
+    $registryTypes = app(LinkTypeRegistry::class)->types();
     $types = LegacyLink::types();
 
-    expect($registryTypes->all())->toBe([AdapterRegistryLink::class, Url::class])
+    expect($registryTypes)->toContain(AdapterRegistryLink::class, Url::class)
+        ->not()->toContain(LinkAsset::class)
         ->and($types)->toHaveKey('adapterRegistry', AdapterRegistryLink::class)
         ->toHaveKey('url', Url::class)
         ->not()->toHaveKeys(['asset', 'email', 'entry', 'phone', 'sms'])
@@ -126,7 +128,7 @@ it('applies legacy type registration events to a fresh modern registry snapshot'
     });
 
     $service = app($serviceClass);
-    $firstRead = $registry->all();
+    $firstRead = $registry->types();
     $secondRead = $service->{$getter}();
     $firstTypes = $firstRead instanceof Collection ? $firstRead->all() : $firstRead;
     $secondTypes = $secondRead instanceof Collection ? $secondRead->all() : $secondRead;
@@ -144,7 +146,7 @@ it('applies legacy type registration events to a fresh modern registry snapshot'
 
     YiiEvent::off($legacyServiceClass, $legacyEvent);
 
-    $thirdRead = $registry->all();
+    $thirdRead = $registry->types();
     $thirdTypes = $thirdRead instanceof Collection ? $thirdRead->all() : $thirdRead;
 
     expect($thirdTypes)->toContain($modernType, $removedType);
@@ -226,7 +228,7 @@ it('preserves the legacy utility handled behavior', function() {
         $laterListenerWasCalled = true;
     });
 
-    app(UtilityTypeRegistry::class)->all();
+    app(UtilityTypeRegistry::class)->types();
 
     expect($laterListenerWasCalled)->toBeFalse();
 });

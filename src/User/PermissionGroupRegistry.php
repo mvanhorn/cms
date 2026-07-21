@@ -31,7 +31,7 @@ class PermissionGroupRegistry
     }
 
     /** @return Collection<int, PermissionGroup> */
-    public function all(): Collection
+    public function groups(): Collection
     {
         return app(UserPermissions::class)
             ->getAllPermissions()
@@ -43,7 +43,7 @@ class PermissionGroupRegistry
      *
      * @return Collection<int, PermissionGroup>
      */
-    public function registered(): Collection
+    public function registeredGroups(): Collection
     {
         return Collection::make($this->groups)->map($this->copyGroup(...));
     }

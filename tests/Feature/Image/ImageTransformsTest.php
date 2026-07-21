@@ -358,7 +358,7 @@ describe('getAllImageTransformers', function () {
             $event->types = [EventImageTransformer::class, RegisteredImageTransformer::class];
         });
 
-        expect($registry->all()->all())
+        expect($registry->types()->all())
             ->toBe([EventImageTransformer::class, RegisteredImageTransformer::class])
             ->and($this->service->getAllImageTransformers())
             ->toBe([EventImageTransformer::class, RegisteredImageTransformer::class])
@@ -366,7 +366,7 @@ describe('getAllImageTransformers', function () {
 
         Event::forget(ImageTransformersResolving::class);
 
-        expect($registry->all())
+        expect($registry->types())
             ->toContain(ImageTransformer::class, RegisteredImageTransformer::class)
             ->not()->toContain(EventImageTransformer::class);
     });

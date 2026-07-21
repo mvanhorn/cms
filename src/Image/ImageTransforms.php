@@ -306,7 +306,7 @@ class ImageTransforms
      */
     public function getAllImageTransformers(): array
     {
-        return $this->imageTransformerRegistry->all()->all();
+        return $this->imageTransformerRegistry->types()->all();
     }
 
     /**

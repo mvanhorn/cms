@@ -54,7 +54,7 @@ class GqlArgumentHandlerRegistry
     }
 
     /** @return Collection<string, class-string<ArgumentHandlerInterface>|ArgumentHandlerInterface> */
-    public function all(): Collection
+    public function handlers(): Collection
     {
         if ($this->resolvingHandlers !== null) {
             return new Collection($this->resolvingHandlers);

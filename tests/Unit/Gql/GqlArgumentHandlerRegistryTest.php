@@ -14,7 +14,7 @@ use CraftCms\Cms\Gql\Handlers\SiteId;
 use Illuminate\Support\Facades\Event;
 
 it('contains its built-in handlers in order', function () {
-    expect(app(GqlArgumentHandlerRegistry::class)->all()->all())->toBe([
+    expect(app(GqlArgumentHandlerRegistry::class)->handlers()->all())->toBe([
         'relatedToEntries' => RelatedEntries::class,
         'relatedToAssets' => RelatedAssets::class,
         'relatedToUsers' => RelatedUsers::class,
@@ -29,18 +29,18 @@ it('updates and removes handlers without changing their position or instantiatin
 
     $registry->register('custom', RegistryArgumentHandler::class);
     $registry->register('afterCustom', RegistryArgumentHandler::class);
-    $keys = $registry->all()->keys()->all();
+    $keys = $registry->handlers()->keys()->all();
     $registry->register('custom', AnotherRegistryArgumentHandler::class);
-    $keysAfterUpdate = $registry->all()->keys()->all();
+    $keysAfterUpdate = $registry->handlers()->keys()->all();
     $registry->remove('site', 'missing');
 
-    $snapshot = $registry->all();
+    $snapshot = $registry->handlers();
     $snapshot->put('snapshotOnly', RegistryArgumentHandler::class);
 
     expect($keysAfterUpdate)->toBe($keys)
-        ->and($registry->all()->get('custom'))->toBe(AnotherRegistryArgumentHandler::class)
-        ->and($registry->all())->not()->toHaveKey('site')
-        ->and($registry->all())->not()->toHaveKey('snapshotOnly')
+        ->and($registry->handlers()->get('custom'))->toBe(AnotherRegistryArgumentHandler::class)
+        ->and($registry->handlers())->not()->toHaveKey('site')
+        ->and($registry->handlers())->not()->toHaveKey('snapshotOnly')
         ->and(RegistryArgumentHandler::$instances)->toBe(0);
 });
 
@@ -64,10 +64,10 @@ it('allows resolving listeners to inspect handlers without redispatching', funct
 
     Event::listen(GqlArgumentHandlersResolving::class, function () use ($registry, &$calls, &$handlersSeenDuringResolution) {
         $calls++;
-        $handlersSeenDuringResolution = $registry->all();
+        $handlersSeenDuringResolution = $registry->handlers();
     });
 
-    expect($registry->all())->toHaveKey('site', Site::class)
+    expect($registry->handlers())->toHaveKey('site', Site::class)
         ->and($handlersSeenDuringResolution)->toHaveKey('site', Site::class)
         ->and($calls)->toBe(1);
 });

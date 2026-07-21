@@ -31,7 +31,8 @@ class TemplateCacheCollectorRegistry extends TypeRegistry
     {
         event($event = new TemplateCacheCollectorsResolving($types->diff(self::CoreTypes)));
 
-        return collect(self::CoreTypes)
-            ->concat($event->types);
+        return $event->types
+            ->prepend(ResourceCollector::class)
+            ->prepend(DependencyCollector::class);
     }
 }

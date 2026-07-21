@@ -30,7 +30,7 @@ it('resolves link types through the registry while preserving Link caching', fun
         $event->types = [RegistryLink::class, Email::class];
     });
 
-    $registryTypes = $registry->all();
+    $registryTypes = $registry->types();
     $first = Link::types();
     $second = Link::types();
 
@@ -43,7 +43,7 @@ it('resolves link types through the registry while preserving Link caching', fun
     Event::forget(LinkTypesResolving::class);
     resetResolvedLinkTypes();
 
-    expect($registry->all())->toContain(RegistryLink::class, Url::class)
+    expect($registry->types())->toContain(RegistryLink::class, Url::class)
         ->and(Link::types())->toHaveKey('registry', RegistryLink::class)
         ->toHaveKey('url', Url::class);
 });

@@ -217,7 +217,7 @@ class Fields
      */
     public function getAllFieldTypes(): Collection
     {
-        return $this->fieldTypeRegistry->all();
+        return $this->fieldTypeRegistry->types();
     }
 
     /**

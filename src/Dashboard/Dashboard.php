@@ -43,7 +43,7 @@ readonly class Dashboard
      */
     public function getAllWidgetTypes(): Collection
     {
-        return $this->widgetTypeRegistry->all();
+        return $this->widgetTypeRegistry->types();
     }
 
     /**

@@ -26,7 +26,7 @@ readonly class Utilities
      */
     public function getAllUtilityTypes(): Collection
     {
-        return $this->utilityTypeRegistry->all();
+        return $this->utilityTypeRegistry->types();
     }
 
     /**

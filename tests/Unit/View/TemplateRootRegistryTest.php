@@ -14,18 +14,18 @@ it('keeps ordered template roots separate by mode', function () {
     $registry->register(TemplateMode::Cp, 'plugin', '/first', '/second', '/first');
     $registry->register(TemplateMode::Site, 'plugin', '/site');
 
-    expect($registry->all(TemplateMode::Cp))->toBe(['plugin' => ['/first', '/second']])
-        ->and($registry->all(TemplateMode::Site))->toBe(['plugin' => ['/site']]);
+    expect($registry->roots(TemplateMode::Cp))->toBe(['plugin' => ['/first', '/second']])
+        ->and($registry->roots(TemplateMode::Site))->toBe(['plugin' => ['/site']]);
 });
 
 it('returns snapshots that cannot mutate stored roots', function () {
     $registry = app(TemplateRootRegistry::class);
     $registry->register(TemplateMode::Cp, 'plugin', '/templates');
 
-    $roots = $registry->all(TemplateMode::Cp);
+    $roots = $registry->roots(TemplateMode::Cp);
     $roots['plugin'][] = '/changed';
 
-    expect($registry->all(TemplateMode::Cp))->toBe(['plugin' => ['/templates']]);
+    expect($registry->roots(TemplateMode::Cp))->toBe(['plugin' => ['/templates']]);
 });
 
 it('removes namespaces within one template mode', function () {
@@ -36,8 +36,8 @@ it('removes namespaces within one template mode', function () {
 
     $registry->remove(TemplateMode::Cp, 'removed', 'missing');
 
-    expect($registry->all(TemplateMode::Cp))->toBe(['plugin' => ['/first']])
-        ->and($registry->all(TemplateMode::Site))->toBe(['plugin' => ['/site']]);
+    expect($registry->roots(TemplateMode::Cp))->toBe(['plugin' => ['/first']])
+        ->and($registry->roots(TemplateMode::Site))->toBe(['plugin' => ['/site']]);
 });
 
 it('resolves event changes through both the registry and template mode', function () {
@@ -49,14 +49,14 @@ it('resolves event changes through both the registry and template mode', functio
     Event::listen(CpTemplateRootsResolving::class, function (CpTemplateRootsResolving $event) use ($registry, &$calls, &$rootsSeenDuringResolution) {
         $calls++;
         expect($event->roots)->toHaveKey('registered');
-        $rootsSeenDuringResolution = $registry->all(TemplateMode::Cp);
+        $rootsSeenDuringResolution = $registry->roots(TemplateMode::Cp);
 
         $event->roots = ['/Event/' => '/event'];
     });
 
     Once::flush();
 
-    expect($registry->all(TemplateMode::Cp))->toBe(['event' => ['/event']])
+    expect($registry->roots(TemplateMode::Cp))->toBe(['event' => ['/event']])
         ->and(TemplateMode::Cp->templateRoots())->toBe(['event' => ['/event']])
         ->and($rootsSeenDuringResolution)->toBe(['registered' => ['/registered']])
         ->and($calls)->toBe(2);
@@ -64,5 +64,5 @@ it('resolves event changes through both the registry and template mode', functio
     Event::forget(CpTemplateRootsResolving::class);
     Once::flush();
 
-    expect($registry->all(TemplateMode::Cp))->toBe(['registered' => ['/registered']]);
+    expect($registry->roots(TemplateMode::Cp))->toBe(['registered' => ['/registered']]);
 });

@@ -38,7 +38,7 @@ class SystemMessages
             return $this->defaultMessages;
         }
 
-        return $this->defaultMessages = $this->messageRegistry->resolve();
+        return $this->defaultMessages = $this->messageRegistry->messages();
     }
 
     /**

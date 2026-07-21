@@ -65,7 +65,7 @@ it('exposes registered system messages to the legacy replacement event', functio
         },
     );
 
-    expect(app(SystemMessageRegistry::class)->resolve()->keys()->all())->toBe(['legacy'])
+    expect(app(SystemMessageRegistry::class)->messages()->keys()->all())->toBe(['legacy'])
         ->and(app(SystemMessages::class)->getAllDefaultMessages()->keys()->all())->toBe(['legacy'])
         ->and($modernMessageWasVisible)->toBeTrue();
 
@@ -112,7 +112,7 @@ it('exposes registered permission groups to the legacy resolving event', functio
 
     $service = app(UserPermissions::class);
 
-    expect(app(PermissionGroupRegistry::class)->all()->pluck('heading')->all())->toBe(['Legacy replacement'])
+    expect(app(PermissionGroupRegistry::class)->groups()->pluck('heading')->all())->toBe(['Legacy replacement'])
         ->and($service->getAllPermissions()->pluck('heading')->all())->toBe(['Legacy replacement'])
         ->and($modernGroupWasVisible)->toBeTrue();
 
@@ -138,7 +138,7 @@ it('exposes registered template roots to legacy resolving events', function(
     });
 
     Once::flush();
-    $registryResolved = app(TemplateRootRegistry::class)->all($mode);
+    $registryResolved = app(TemplateRootRegistry::class)->roots($mode);
     $resolved = $mode->templateRoots();
 
     expect($registryResolved)->toHaveKey('legacy')

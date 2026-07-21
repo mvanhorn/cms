@@ -90,7 +90,7 @@ it('exposes registered argument handlers to legacy replacement listeners without
     Event::on(LegacyArgumentManager::class, LegacyArgumentManager::EVENT_DEFINE_GQL_ARGUMENT_HANDLERS, $handler);
 
     try {
-        expect(app(GqlArgumentHandlerRegistry::class)->all()->get('adapter'))->toBeInstanceOf(LegacyReplacementArgumentHandler::class)
+        expect(app(GqlArgumentHandlerRegistry::class)->handlers()->get('adapter'))->toBeInstanceOf(LegacyReplacementArgumentHandler::class)
             ->and(new LegacyArgumentManager()->prepareArguments(['adapter' => true]))->toHaveKey('handledBy', 'legacy')
             ->and($registeredHandlerWasVisible)->toBeTrue();
     } finally {

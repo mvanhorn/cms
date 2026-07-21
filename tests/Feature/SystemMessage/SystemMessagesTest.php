@@ -47,7 +47,7 @@ it('resolves registered messages in the site locale before applying the cached c
         ])]);
     });
 
-    $registryMessages = app(SystemMessageRegistry::class)->resolve();
+    $registryMessages = app(SystemMessageRegistry::class)->messages();
     $first = $this->systemMessages->getAllDefaultMessages();
 
     expect($registryMessages->keys()->all())->toBe(['event'])

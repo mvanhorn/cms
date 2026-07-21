@@ -23,7 +23,7 @@ class ArgumentManager extends Component
     {
         parent::__construct($config);
 
-        $this->_argumentHandlers = app(GqlArgumentHandlerRegistry::class)->all()->all();
+        $this->_argumentHandlers = app(GqlArgumentHandlerRegistry::class)->handlers()->all();
     }
 
     protected function createHandlers(): void

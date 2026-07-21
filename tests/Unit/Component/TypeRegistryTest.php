@@ -99,7 +99,7 @@ beforeEach(function () {
 });
 
 it('contains its built-in types in order', function (string $registry, array $expected) {
-    expect(app($registry)->all()->all())->toBe($expected);
+    expect(app($registry)->types()->all())->toBe($expected);
 })->with([
     'fields' => [FieldTypeRegistry::class, [
         Addresses::class,
@@ -196,7 +196,7 @@ it('registers types once in first-registration order', function (string $registr
 
     $registry->register($first, $second, $first);
 
-    expect($registry->all()->intersect([$first, $second])->values()->all())
+    expect($registry->types()->intersect([$first, $second])->values()->all())
         ->toBe([$first, $second]);
 })->with([
     'fields' => [FieldTypeRegistry::class, RegistryFieldType::class, AnotherRegistryFieldType::class],
@@ -213,18 +213,18 @@ it('registers types once in first-registration order', function (string $registr
 
 it('removes registered types idempotently', function (string $registry, string $first, string $second) {
     $registry = app($registry);
-    $initialTypes = $registry->all();
+    $initialTypes = $registry->types();
 
     $registry->register($first, $second);
     $registry->remove($first);
 
-    expect($registry->all())->not()->toContain($first)
-        ->and($registry->all())->toContain($second);
+    expect($registry->types())->not()->toContain($first)
+        ->and($registry->types())->toContain($second);
 
     $registry->remove($second, $first);
     $registry->remove($second);
 
-    expect($registry->all()->all())->toBe($initialTypes->all());
+    expect($registry->types()->all())->toBe($initialTypes->all());
 })->with([
     'fields' => [FieldTypeRegistry::class, RegistryFieldType::class, AnotherRegistryFieldType::class],
     'elements' => [ElementTypeRegistry::class, RegistryElementType::class, AnotherRegistryElementType::class],
@@ -270,25 +270,25 @@ it('does not partially register a rejected batch', function () {
 
     expect(fn () => $registry->register(RegistryFieldType::class, stdClass::class))
         ->toThrow(InvalidArgumentException::class)
-        ->and($registry->all())->not()->toContain(RegistryFieldType::class);
+        ->and($registry->types())->not()->toContain(RegistryFieldType::class);
 });
 
 it('ignores removal types that do not satisfy the registry contract', function () {
     $registry = app(FieldTypeRegistry::class);
-    $types = $registry->all()->all();
+    $types = $registry->types()->all();
 
     $registry->remove(stdClass::class);
 
-    expect($registry->all()->all())->toBe($types);
+    expect($registry->types()->all())->toBe($types);
 });
 
 it('returns snapshots that cannot mutate stored types', function (string $registryClass, string $type) {
     $registry = app($registryClass);
-    $snapshot = $registry->all();
+    $snapshot = $registry->types();
 
     $snapshot->push($type);
 
-    expect($registry->all())->not()->toContain($type);
+    expect($registry->types())->not()->toContain($type);
 })->with([
     'fields' => [FieldTypeRegistry::class, RegistryFieldType::class],
     'elements' => [ElementTypeRegistry::class, RegistryElementType::class],
@@ -311,10 +311,10 @@ it('allows resolving listeners to inspect the current registry snapshot without 
 
     Event::listen(FieldTypesResolving::class, function () use ($registry, &$calls, &$typesSeenDuringResolution) {
         $calls++;
-        $typesSeenDuringResolution = $registry->all();
+        $typesSeenDuringResolution = $registry->types();
     });
 
-    expect($registry->all())->toContain(RegistryFieldType::class)
+    expect($registry->types())->toContain(RegistryFieldType::class)
         ->and($typesSeenDuringResolution)->toContain(RegistryFieldType::class)
         ->and($calls)->toBe(1);
 });

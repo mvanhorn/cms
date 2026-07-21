@@ -23,7 +23,7 @@ it('applies compatibility-event changes without mutating registered handlers', f
         $event->handlers['initial'] = new ReplaceArgumentHandler;
     });
 
-    expect($registry->all()->get('initial'))->toBeInstanceOf(ReplaceArgumentHandler::class)
+    expect($registry->handlers()->get('initial'))->toBeInstanceOf(ReplaceArgumentHandler::class)
         ->and(new ArgumentManager()->prepareArguments([
             'initial' => 5,
             'multiplier' => 2,
@@ -42,7 +42,7 @@ it('applies compatibility-event changes without mutating registered handlers', f
         'initial' => 5,
         'multiplier' => 2,
         'result' => 10,
-    ])->and($registry->all()->get('initial'))->toBe(MultiplyArgumentHandler::class);
+    ])->and($registry->handlers()->get('initial'))->toBe(MultiplyArgumentHandler::class);
 });
 
 it('prepares relation arguments with the registered handlers', function () {

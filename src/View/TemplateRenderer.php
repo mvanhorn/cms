@@ -27,7 +27,7 @@ class TemplateRenderer
      */
     private function renderers(): Collection
     {
-        return $this->renderers ?? $this->renderers = $this->templateRendererRegistry->all()
+        return $this->renderers ?? $this->renderers = $this->templateRendererRegistry->types()
             ->map(fn (string $renderer) => app($renderer));
     }
 

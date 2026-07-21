@@ -43,14 +43,14 @@ test('registry permissions are visible to resolving events without persisting ev
         $event->permissions = $event->permissions->reject(fn (PermissionGroup $group) => $group->heading === 'Modern plugin');
     });
 
-    expect($registry->all()->contains(fn (PermissionGroup $group) => $group->heading === 'Modern plugin'))->toBeFalse()
+    expect($registry->groups()->contains(fn (PermissionGroup $group) => $group->heading === 'Modern plugin'))->toBeFalse()
         ->and($this->userPermissions->getAllPermissions()->contains(fn (PermissionGroup $group) => $group->heading === 'Modern plugin'))->toBeFalse()
         ->and($modernGroupWasVisible)->toBeTrue();
 
     Event::forget(UserPermissionsResolving::class);
     $this->userPermissions->reset();
 
-    expect($registry->all()->contains(fn (PermissionGroup $group) => $group->heading === 'Modern plugin'))->toBeTrue()
+    expect($registry->groups()->contains(fn (PermissionGroup $group) => $group->heading === 'Modern plugin'))->toBeTrue()
         ->and($this->userPermissions->getAllPermissions()->contains(fn (PermissionGroup $group) => $group->heading === 'Modern plugin'))->toBeTrue();
 });
 

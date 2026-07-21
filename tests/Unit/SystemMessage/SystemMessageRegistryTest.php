@@ -29,9 +29,9 @@ it('resolves registered factories in message-key order and omits removed message
     $registry->register('custom', fn () => systemMessage('custom', 'Updated'));
     $registry->remove('test_email', 'missing');
 
-    $first = $registry->resolve();
+    $first = $registry->messages();
     $first->firstWhere('key', 'custom')->heading = 'Changed snapshot';
-    $second = $registry->resolve();
+    $second = $registry->messages();
 
     expect($second->pluck('key')->all())->toBe([
         'account_activation',
@@ -70,7 +70,7 @@ it('rejects invalid factory results when resolving', function (string $key, Clos
     $registry = app(SystemMessageRegistry::class);
     $registry->register($key, $resolve);
 
-    expect(fn () => $registry->resolve())->toThrow(InvalidArgumentException::class);
+    expect(fn () => $registry->messages())->toThrow(InvalidArgumentException::class);
 })->with([
     'invalid result' => ['invalid', fn () => new stdClass],
     'mismatched key' => ['expected', fn () => systemMessage('actual')],
@@ -85,11 +85,11 @@ it('allows resolving listeners to inspect messages without redispatching', funct
 
     Event::listen(SystemMessagesResolving::class, function (SystemMessagesResolving $event) use ($registry, &$calls, &$messagesSeenDuringResolution) {
         $calls++;
-        $messagesSeenDuringResolution = $registry->resolve();
+        $messagesSeenDuringResolution = $registry->messages();
         $event->messages = collect([systemMessage('event')]);
     });
 
-    expect($registry->resolve())->toHaveKey('event')
+    expect($registry->messages())->toHaveKey('event')
         ->and($messagesSeenDuringResolution->contains('key', 'custom'))->toBeTrue()
         ->and($calls)->toBe(1);
 });

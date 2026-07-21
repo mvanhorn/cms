@@ -81,7 +81,7 @@ it('runs registered collectors through a cached compatibility-event snapshot', f
         $event->types = collect([EventTemplateCacheCollector::class]);
     });
 
-    expect($registry->all())
+    expect($registry->types())
         ->toContain(DependencyCollector::class, EventTemplateCacheCollector::class)
         ->not()->toContain(TestTemplateCacheCollector::class);
 

@@ -58,7 +58,7 @@ class SystemMessageRegistry
     }
 
     /** @return Collection<int, SystemMessage> */
-    public function resolve(): Collection
+    public function messages(): Collection
     {
         if ($this->resolvingMessages !== null) {
             return $this->resolvingMessages->map(fn (SystemMessage $message) => clone $message);

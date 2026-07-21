@@ -42,7 +42,7 @@ it('combines registry types with per-read event changes', function () {
         $event->types = Collection::make([Temp::class, DiskFilesystem::class]);
     });
 
-    expect($registry->all()->all())
+    expect($registry->types()->all())
         ->toBe([Temp::class, DiskFilesystem::class])
         ->and($this->service->getAllFilesystemTypes()->all())
         ->toBe([Temp::class, DiskFilesystem::class])
@@ -50,7 +50,7 @@ it('combines registry types with per-read event changes', function () {
 
     Event::forget(FilesystemTypesResolving::class);
 
-    expect($registry->all())
+    expect($registry->types())
         ->toContain(Local::class, Temp::class)
         ->not()->toContain(DiskFilesystem::class);
 });

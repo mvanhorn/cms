@@ -64,7 +64,7 @@ abstract class TypeRegistry
     /**
      * @return Collection<int, class-string<T>>
      */
-    public function all(): Collection
+    public function types(): Collection
     {
         return $this->resolveTypes($this->registeredTypes());
     }

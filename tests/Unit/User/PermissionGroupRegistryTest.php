@@ -23,13 +23,13 @@ it('returns isolated permission group snapshots', function () {
     $group->heading = 'Changed before read';
     $group->permissions->first()->label = 'Changed before read';
 
-    $snapshot = $registry->registered();
+    $snapshot = $registry->registeredGroups();
     $snapshot->first()->heading = 'Changed';
     $snapshot->first()->permissions->first()->label = 'Changed';
     $snapshot->first()->permissions->first()->nested->first()->label = 'Changed';
     $snapshot->push(new PermissionGroup('Added'));
 
-    $stored = $registry->registered();
+    $stored = $registry->registeredGroups();
 
     expect($stored)->toHaveCount(1)
         ->and($stored->first()->heading)->toBe('Plugin')
@@ -43,5 +43,5 @@ it('removes permission groups by handle', function () {
     $registry->register(new PermissionGroup('Before'), new PermissionGroup('Plugin'), new PermissionGroup('After'));
     $registry->remove('before', 'missing');
 
-    expect($registry->registered()->pluck('handle')->all())->toBe(['plugin', 'after']);
+    expect($registry->registeredGroups()->pluck('handle')->all())->toBe(['plugin', 'after']);
 });
