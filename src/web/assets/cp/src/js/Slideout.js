@@ -1,5 +1,7 @@
 import $ from 'jquery';
 
+const transitionFallbackDelay = 500;
+
 (function ($) {
   /** global: Craft */
   /** global: Garnish */
@@ -16,9 +18,11 @@ import $ from 'jquery';
       isOpen: false,
       isOpening: false,
       useMobileStyles: null,
+      _transitionTimeouts: null,
 
       init: function (contents, settings) {
         this.setSettings(settings, Craft.Slideout.defaults);
+        this._transitionTimeouts = [];
 
         this.$outerContainer = $('<div/>', {
           class: 'slideout-container hidden',
@@ -234,11 +238,32 @@ import $ from 'jquery';
         if (Garnish.prefersReducedMotion()) {
           callback();
         } else {
-          $target.one('transitionend.slideout', callback);
+          let timeout;
+          let completed = false;
+          const complete = () => {
+            if (completed) {
+              return;
+            }
+
+            completed = true;
+            $target.off('transitionend.slideout', complete);
+            clearTimeout(timeout);
+            this._transitionTimeouts = this._transitionTimeouts.filter(
+              (transitionTimeout) => transitionTimeout !== timeout
+            );
+            callback();
+          };
+
+          $target.one('transitionend.slideout', complete);
+          timeout = setTimeout(complete, transitionFallbackDelay);
+          this._transitionTimeouts.push(timeout);
         }
       },
 
       _cancelTransitionListeners: function () {
+        this._transitionTimeouts.forEach((timeout) => clearTimeout(timeout));
+        this._transitionTimeouts = [];
+
         if (this.$shade) {
           this.$shade.off('transitionend.slideout');
         }
@@ -250,6 +275,8 @@ import $ from 'jquery';
        * Destroy
        */
       destroy: function () {
+        this._cancelTransitionListeners();
+
         if (this.$shade) {
           this.$shade.remove();
           this.$shade = null;
